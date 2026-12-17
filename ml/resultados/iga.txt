@@ -1,0 +1,48 @@
+========================================================================
+ REGRESIÓN DEL IGA (amperios)
+========================================================================
+Cuadros con IGA: 402 de 199 obras · columnas: n_circuitos, n_diferenciales, n_tetrapolares, suma_A, max_A, max_A_dif, iga_polos
+IGA: media 34.7 A, mediana 32 A, de 7.5 a 160 A
+Los más repetidos: {25.0: 164, 32.0: 72, 40.0: 70, 63.0: 27, 50.0: 21, 20.0: 16}
+Train: 310 · Test: 92 (obras distintas)
+
+Profundidad del árbol (MAE de validación):
+  max_depth=2  MAE  8.49 A  R²  0.512
+  max_depth=3  MAE  8.06 A  R²  0.429
+  max_depth=4  MAE  6.79 A  R²  0.634
+  max_depth=5  MAE  6.88 A  R²  0.569
+  max_depth=6  MAE  6.59 A  R²  0.585
+  max_depth=8  MAE  7.00 A  R²  0.570
+
+Modelo                  Val MAE  Val R² | Train MAE  Test MAE  Test MSE Test RMSE Train R²  Test R²
+----------------------------------------------------------------------------------------------------
+Línea base (mediana)      11.04  -0.102 |     10.77     10.07     276.2     16.62   -0.027   -0.016
+Lineal                     6.62   0.708 |      6.02      6.95     100.3     10.01    0.783    0.631
+Árbol (prof. 6)            6.59   0.585 |      3.59      6.78     146.5     12.11    0.908    0.461
+Polinómica grado 2         7.12   0.586 |      4.82      7.51     268.1     16.37    0.876    0.014
+Red MLP (32, 16)           6.50   0.665 |      3.37      7.20     146.0     12.08    0.938    0.463
+
+Menor MAE de validación: Red MLP (32, 16) (6.50 A).
+Elegido: Lineal (6.62 A): a menos de un 5 % del mejor y más simple.
+En TEST se equivoca de media 6.95 A (20% del IGA medio); la línea base 10.07 A.
+
+Pesos de la regresión lineal (A de IGA por cada unidad de la columna):
+  iga_polos          -4.180
+  n_tetrapolares     +3.546
+  n_diferenciales    +1.355
+  max_A              +0.772
+  n_circuitos        -0.277
+  max_A_dif          +0.097
+  suma_A             +0.027
+  (ordenada)        +16.189
+
+Umbral de aviso (percentil 90 del error en validación): 15.0 A
+Con el IGA bien leído, en TEST avisaría sin motivo en 9.8% de los cuadros.
+Si el IGA se lee mal (cambiado por otro calibre normalizado), cuántos detecta:
+  a 1 calibre(s) de distancia (p. ej. 25 -> 32): 28/176 (16%)
+  a 2 calibre(s) de distancia (p. ej. 25 -> 40): 66/172 (38%)
+  a 3 calibre(s) de distancia (p. ej. 25 -> 50): 131/167 (78%)
+
+CONCLUSIÓN:
+  Gana Lineal (MAE de validación 6.62 A, la línea base 11.04 A). No sirve para decir el IGA exacto, pero sí
+  para cazar los que se salen de lo normal: el agente avisa si el leído se aleja más de 15 A.

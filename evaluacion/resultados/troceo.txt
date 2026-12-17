@@ -1,0 +1,47 @@
+==============================================================================
+ TROCEO DE LA BASE DE CONOCIMIENTO
+==============================================================================
+10 documentos · 26 preguntas con respuesta · 6 trampa
+
+  documento   10 fragmentos, media  1910 caracteres, máximo 2599
+  fijo        53 fragmentos, media   438 caracteres, máximo 500
+  secciones   47 fragmentos, media   416 caracteres, máximo 711
+
+# 1. RECUPERACIÓN (sin LLM)
+modelo             troceo     acierto@1 acierto@3    MRR  caract. al LLM  score buenas  score trampa
+nomic-embed-text   documento      0.692     0.885  0.782            6030  0.694±0.049  0.662±0.041
+nomic-embed-text   fijo           0.538     0.808  0.660            1438  0.746±0.039  0.701±0.063
+nomic-embed-text   secciones      0.846     0.923  0.872            1250  0.744±0.041  0.683±0.053
+bge-m3             documento      0.846     0.923  0.885            6043  0.603±0.055  0.461±0.123
+bge-m3             fijo           0.731     0.962  0.846            1446  0.653±0.063  0.511±0.123
+bge-m3             secciones      0.808     1.000  0.897            1395  0.683±0.065  0.484±0.138
+
+  Preguntas cuya evidencia no sale entre los 3 primeros:
+    nomic-embed-text   documento  N08, N11, N13
+    nomic-embed-text   fijo       N16, N18, N20, N24, N25
+    nomic-embed-text   secciones  N06, N16
+    bge-m3             documento  N13, N16
+    bge-m3             fijo       N16
+    bge-m3             secciones  ninguna
+
+# 2. ¿SEPARA EL SCORE LAS PREGUNTAS SIN RESPUESTA? (troceo por secciones)
+  nomic-embed-text   buenas: mín 0.673  media 0.744 · trampa: máx 0.752  media 0.683
+                     trampa una a una: T01 0.739, T02 0.647, T03 0.752, T04 0.701, T05 0.660, T06 0.599
+                     con el umbral en la trampa más alta se perderían 16 de 26 preguntas buenas
+  bge-m3             buenas: mín 0.526  media 0.683 · trampa: máx 0.679  media 0.484
+                     trampa una a una: T01 0.679, T02 0.423, T03 0.553, T04 0.548, T05 0.469, T06 0.233
+                     con el umbral en la trampa más alta se perderían 10 de 26 preguntas buenas
+
+# 3. RESPUESTA DE gemma3 CON CADA TROCEO (bge-m3, T=0, semilla 42)
+troceo      aciertos  trampas bien  segundos
+documento    24/26        4/6       349
+     fallo N08: 'Sí, un diferencial de 2x25 A puede colgar de un circuito de 2x32 A. [4]'
+     fallo N13: 'Según los fragmentos proporcionados, el alumbrado de emergencia va en su propio circuito, no compartido con el'
+     fallo T03: '[1] Los cuadros de ascensor tienen dos partes separadas: la fuerza del ascensor (motor y maniobra) en trifásic'
+     fallo T05: '[1] La sección del cable para una derivación individual de un local comercial de 50 kW debe ser de 10 mm² para'
+fijo         23/26        6/6       108
+     fallo N08: 'No lo tengo en la base de conocimiento. [1]'
+     fallo N13: 'Con fluorescencia se prevén 7 W/m² [1].'
+     fallo N24: 'Un error es un circuito más grande que su diferencial, o una sensibilidad que no existe [1]. Un aviso es algo '
+secciones    26/26        5/6       106
+     fallo T04: 'Según el fragmento [1], los calibres de magnetotérmicos son de 1,5 mm², 2,5 mm², 4 mm², 6 mm² y 10 mm² con dif'

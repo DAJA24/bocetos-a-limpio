@@ -1,0 +1,147 @@
+# -*- coding: utf-8 -*-
+"""
+=============================================================================
+ API FLASK: la oficina técnica en pequeño
+=============================================================================
+ Páginas:
+   GET  /                      archivo de cuadros + pasar a limpio con el agente
+   GET  /cuadro/<id>           ficha de un cuadro del archivo
+
+ API JSON:
+   GET    /api/cuadros?tipo=&obra=   listado con filtros            (SQLite)
+   GET    /api/cuadros/<id>          un cuadro                      (SQLite)
+   DELETE /api/cuadros/<id>          borrar          (SQLite + borrar de Qdrant)
+   GET    /api/buscar?q=&tipo=       cuadros por significado        (Qdrant)
+   GET    /api/rotulo?q=&tipo=       rótulos del archivo parecidos  (Qdrant)
+   GET    /api/normativa?q=          pregunta a la base de conocimiento (Qdrant + gemma3)
+   POST   /api/agente                conversar con el agente
+   POST   /api/agente/guardar        guardar el cuadro revisado  (SQLite + Qdrant)
+
+ Arrancar:  python app.py   ->  http://localhost:8000
+=============================================================================
+"""
+import logging
+
+from flask import Flask, jsonify, render_template, request
+
+import agente
+import config
+import db
+import herramientas
+import rag
+
+logging.basicConfig(level=logging.INFO, format="[%(name)s] %(message)s")
+logging.getLogger("httpx").setLevel(logging.WARNING)   # sin una línea por cada llamada a Ollama
+log = logging.getLogger("app")
+app = Flask(__name__)
+
+
+# ---------------------------------------------------------------------------
+# PÁGINAS
+# ---------------------------------------------------------------------------
+@app.get("/")
+def pagina_inicio():
+    return render_template("index.html", tipos=db.TIPOS)
+
+
+@app.get("/cuadro/<int:cuadro_id>")
+def pagina_cuadro(cuadro_id):
+    # La ficha a la que enlazan el listado y el agente. Los datos salen de SQLite.
+    cuadro = db.obtener_cuadro(cuadro_id)
+    if not cuadro:
+        return "Este cuadro no está en el archivo", 404
+    return render_template("cuadro.html", cuadro=cuadro)
+
+
+# ---------------------------------------------------------------------------
+# ARCHIVO: filtros exactos -> SQL
+# ---------------------------------------------------------------------------
+@app.get("/api/cuadros")
+def api_listar():
+    return jsonify(db.listar_cuadros(tipo=request.args.get("tipo") or None,
+                                     obra=request.args.get("obra") or None))
+
+
+@app.get("/api/cuadros/<int:cuadro_id>")
+def api_obtener(cuadro_id):
+    cuadro = db.obtener_cuadro(cuadro_id)
+    return jsonify(cuadro) if cuadro else (jsonify({"error": "No existe"}), 404)
+
+
+@app.delete("/api/cuadros/<int:cuadro_id>")
+def api_borrar(cuadro_id):
+    db.borrar_cuadro(cuadro_id)          # 1) SQLite
+    rag.desindexar_cuadro(cuadro_id)     # 2) Qdrant
+    return jsonify({"ok": True})
+
+
+# ---------------------------------------------------------------------------
+# RAG: solo la búsqueda, sin LLM (para ver qué devuelve Qdrant y con qué score)
+# ---------------------------------------------------------------------------
+@app.get("/api/buscar")
+def api_buscar():
+    q = request.args.get("q", "").strip()
+    if not q:
+        return jsonify([])
+    return jsonify(rag.buscar_cuadros(q, tipo=request.args.get("tipo") or None, limite=5))
+
+
+@app.get("/api/rotulo")
+def api_rotulo():
+    q = request.args.get("q", "").strip()
+    if not q:
+        return jsonify([])
+    return jsonify(rag.buscar_rotulo(q, tipo=request.args.get("tipo") or None, limite=5))
+
+
+@app.get("/api/normativa")
+def api_normativa():
+    q = request.args.get("q", "").strip()[:300]
+    if not q:
+        return jsonify({"respuesta": "", "fuentes": []})
+    try:
+        return jsonify(herramientas.consultar_normativa(q))
+    except Exception:
+        log.exception("error en la normativa")
+        return jsonify({"respuesta": "No he podido contestar: revisa que Ollama esté arrancado.", "fuentes": []}), 500
+
+
+# ---------------------------------------------------------------------------
+# AGENTE
+# ---------------------------------------------------------------------------
+# Escritura doble en la misma petición: al guardar, primero SQLite y después
+# Qdrant. Es lo más sencillo y el cambio se ve al momento; si Qdrant fallara
+# después de guardar en SQLite quedarían desincronizados, y para eso está
+# "seed.py --solo-indice", que rehace el índice con lo que hay en SQLite.
+@app.post("/api/agente")
+def api_agente():
+    # El navegador solo manda su ID de conversación y el mensaje nuevo:
+    # la memoria la guarda el servidor.
+    datos = request.get_json(silent=True) or {}
+    if not datos.get("conversacion_id") or not str(datos.get("mensaje", "")).strip():
+        return jsonify({"error": "Faltan conversacion_id o mensaje"}), 400
+    if len(str(datos["mensaje"])) > 4000:
+        return jsonify({"error": "El mensaje es demasiado largo"}), 400
+    try:
+        respuesta, memoria = agente.preguntar(str(datos["conversacion_id"])[:64], str(datos["mensaje"]), request.host_url)
+    except Exception:   # p. ej. Ollama apagado o el modelo sin descargar
+        log.exception("error en el agente")
+        return jsonify({"respuesta": "No he podido contestar: revisa que Ollama esté arrancado "
+                                     "y con los modelos descargados.", "memoria": None}), 500
+    return jsonify({"respuesta": respuesta, "memoria": memoria})
+
+
+@app.post("/api/agente/guardar")
+def api_guardar():
+    datos = request.get_json(silent=True) or {}
+    cid = str(datos.get("conversacion_id", ""))[:64]
+    cuadro_id, mensaje = agente.guardar_en_archivo(cid, request.host_url)
+    return jsonify({"id": cuadro_id, "mensaje": mensaje, "memoria": agente.resumen_memoria(cid)}), \
+        (201 if cuadro_id else 400)
+
+
+if __name__ == "__main__":
+    # El 5000 suele estar reservado en Windows; uso el 8000.
+    # Sin el recargador de Flask: arranca dos procesos y Qdrant en modo local
+    # solo deja abrir su carpeta a uno.
+    app.run(host="127.0.0.1", port=config.PORT, debug=False)

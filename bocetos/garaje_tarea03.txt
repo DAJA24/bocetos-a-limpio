@@ -1,0 +1,22 @@
+IGA: 4x25 A
+DIF 4x25 A 300 mA
+  - 2x16 A Alcantarilla
+  - 2x16 A Alumbrado
+  - 2x10 A Escaleras
+  - 2x10 A Puerta Garaje
+DIF 2x40 A 300 mA
+  - 2x10 A Luzes piscina
+  - 2x16 A Enchufes TV
+DIF 2x25 A 300 mA
+  - 2x10 A Enchufes Piscina
+  - 2x10 A Enchufes Cocina
+  - 2x10 A Enchufes Lavadero
+DIF 4x40 A 500 mA
+  - 4x25 A Depuradora
+  - 4x25 A Sala Reuniones
+  - 4x40 A Extracción
+DIF 2x25 A 300 mA
+  - 2x10 A Alcantarilla Autoporte
+  - 2x10 A Alumbrado Autoporte
+  - 2x10 A Alcantarilla
+  - 2x10 A Alumbrado

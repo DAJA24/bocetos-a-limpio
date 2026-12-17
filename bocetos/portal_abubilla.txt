@@ -1,0 +1,15 @@
+Cuadro: portal
+Obra: Obra 950
+IGA: 4x40 A
+DIF 2x40 A 30 mA
+  - 2x10 A Alum. escalera
+  - 2x10 A Alum portal
+  - 2x10 A Emerg
+  - 2x10 A Reló
+DIF 2x25 A 300? mA
+  - 2x16 A Enchufes escal.
+  - 2x10 A Portero aut.
+  - 2x10 A Antena
+  - 2x16 A RITI
+DIF 4x25 A 300 mA
+  - 4x16 A Grupo presion

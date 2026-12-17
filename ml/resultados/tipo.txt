@@ -1,0 +1,88 @@
+========================================================================
+ CLASIFICACIÓN DEL TIPO DE CUADRO
+========================================================================
+Cuadros con etiqueta: 436 de 161 obras · columnas: 21
+Reparto de clases (desbalanceado):
+  ascensor        133   30.5%
+  comunes         126   28.9%
+  general          84   19.3%
+  garaje           66   15.1%
+  instalaciones    27    6.2%
+
+Train: 339 cuadros (120 obras) · Test: 97 cuadros (41 obras, ninguna en train)
+
+Profundidad del árbol (validación cruzada por obra en train):
+  max_depth= 2  accuracy 0.608  F1 macro 0.474
+  max_depth= 3  accuracy 0.617  F1 macro 0.470
+  max_depth= 4  accuracy 0.631  F1 macro 0.522
+  max_depth= 5  accuracy 0.667  F1 macro 0.561
+  max_depth= 6  accuracy 0.687  F1 macro 0.595
+  max_depth= 8  accuracy 0.664  F1 macro 0.570
+  max_depth=10  accuracy 0.646  F1 macro 0.572
+
+Modelo                            Val. acc  Val. F1m  Train acc  Test acc  Test F1m
+----------------------------------------------------------------------------------
+Línea base (la más repetida)         0.265     0.132      0.307     0.299     0.092
+Logística multiclase                 0.743     0.722      0.841     0.794     0.794
+Logística balanceada                 0.749     0.732      0.835     0.763     0.780
+Árbol (prof. 6)                      0.687     0.595      0.853     0.660     0.564
+Red MLP (32, 16)                     0.652     0.610      0.988     0.753     0.759
+
+Elegido por F1 macro de validación: Logística balanceada
+
+Matriz de confusión en TEST (filas = real, columnas = predicho):
+                 ascensor   comunes    garaje   general instalaci
+ascensor               29         0         0         0         0
+comunes                 2        14         1         9         0
+garaje                  0         1        11         0         0
+general                 4         4         1        13         0
+instalaciones           0         0         1         0         7
+
+TRAIN:
+               precision    recall  f1-score   support
+
+     ascensor      0.922     0.904     0.913       104
+      comunes      0.862     0.810     0.835       100
+       garaje      0.803     0.907     0.852        54
+      general      0.705     0.694     0.699        62
+instalaciones      0.762     0.842     0.800        19
+
+     accuracy                          0.835       339
+    macro avg      0.811     0.831     0.820       339
+ weighted avg      0.836     0.835     0.835       339
+
+TEST:
+               precision    recall  f1-score   support
+
+     ascensor      0.829     1.000     0.906        29
+      comunes      0.737     0.538     0.622        26
+       garaje      0.786     0.917     0.846        12
+      general      0.591     0.591     0.591        22
+instalaciones      1.000     0.875     0.933         8
+
+     accuracy                          0.763        97
+    macro avg      0.788     0.784     0.780        97
+ weighted avg      0.759     0.763     0.753        97
+
+Ejemplo de desbalance: '¿es de ascensor?' respondiendo siempre NO -> accuracy 70.1%, recall de ascensor 0 %.
+
+Sin las columnas de rótulos (solo lo eléctrico y el IGA): validación accuracy 0.566 · F1 macro 0.488
+Validación cruzada mezclando obras: accuracy 0.775 · separando por obra: 0.745. La diferencia es lo que se ganaría con cuadros gemelos a los dos lados.
+
+Umbral de confianza (validación en train): qué decide solo y cuánto acierta en eso
+ umbral  decide solo   acierto
+    0.4        95.0%     77.0%
+    0.5        86.1%     79.8%
+    0.6        74.9%     81.1%
+    0.7        61.7%     84.2%
+    0.8        46.6%     85.4%
+    0.9        32.2%     91.7%
+Umbral elegido: 0.8 -> en TEST decide solo el 43.3% de los cuadros y acierta el 83.3% de esos; el resto lo pregunta.
+La buena está entre las dos más probables: validación 89.7% · test 86.6%
+
+Cuadros sin título claro ('ESQUEMA UNIFILAR', 'CUADRO SECUNDARIO'...): 86. El modelo dice: {'comunes': 56, 'garaje': 15, 'general': 10, 'instalaciones': 5}
+
+CONCLUSIÓN:
+  Logística balanceada es el que mejor equilibra las 5 clases (F1 macro de validación 0.732, la línea base 0.132).
+  En el agente solo decide cuando la probabilidad pasa de 0.8; si no, pregunta el tipo.
+  Lo que más pesa son los rótulos: sin ellos baja mucho (ver apartado 5).

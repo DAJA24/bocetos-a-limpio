@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Bocetos a limpio</title>
+<style>
+  body { font-family: sans-serif; max-width: 1200px; margin: 20px auto; padding: 0 16px; }
+  .columnas { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  fieldset { margin-bottom: 12px; }
+  .cuadro { border: 1px solid #ccc; padding: 6px 10px; margin-bottom: 6px; }
+  .cuadro small { color: #666; }
+  #chat { border: 1px solid #ccc; height: 460px; overflow-y: auto; padding: 8px; }
+  .usuario { background: #eef; padding: 6px; margin: 6px 0; white-space: pre-wrap; font-family: monospace; }
+  .agente  { background: #efe; padding: 6px; margin: 6px 0; white-space: pre-wrap; }
+  .traza   { font-size: 12px; color: #888; font-family: monospace; }
+  textarea { width: 100%; height: 120px; font-family: monospace; }
+  @media (max-width: 900px) { .columnas { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<h1>Bocetos a limpio <small>archivo de cuadros + agente (RAG + ML)</small></h1>
+
+<div class="columnas">
+  <div>
+    <!-- 1) FILTROS EXACTOS: se resuelven con SQL (WHERE) en SQLite -->
+    <fieldset>
+      <legend>Archivo de cuadros (SQL)</legend>
+      <select id="tipo"><option value="">Tipo</option>
+        {% for t in tipos %}<option>{{ t }}</option>{% endfor %}</select>
+      <input id="obra" placeholder="Obra">
+      <button onclick="cargarCuadros()">Filtrar</button>
+    </fieldset>
+
+    <!-- 2) BÚSQUEDA POR SIGNIFICADO: solo Qdrant, sin LLM. Enseña el score -->
+    <fieldset>
+      <legend>Búsqueda por significado (Qdrant)</legend>
+      <input id="q" placeholder="ej: garaje con extracción y bomba de achique" style="width:70%">
+      <button onclick="buscar()">Buscar</button>
+      <p class="traza">Usa el tipo de arriba como filtro exacto.</p>
+    </fieldset>
+
+    <!-- 3) NORMATIVA: RAG sobre la base de conocimiento, con la respuesta de gemma3 -->
+    <fieldset>
+      <legend>Preguntar a la normativa (RAG)</legend>
+      <input id="pregunta" placeholder="ej: ¿con qué diferencial van los enchufes?" style="width:70%">
+      <button onclick="preguntarNormativa()">Preguntar</button>
+      <div id="normativa" class="agente" style="display:none"></div>
+    </fieldset>
+
+    <div id="listado"></div>
+  </div>
+
+  <!-- 3) AGENTE: pregunta lo que falta, busca en Qdrant y revisa el cuadro -->
+  <div>
+    <h3>Pasar a limpio un boceto
+      <button onclick="nuevoBoceto()">Nuevo boceto</button>
+      <button onclick="guardar()">Guardar en el archivo</button></h3>
+    <div id="chat"></div>
+    <textarea id="mensaje" placeholder="Pega la lectura del boceto (IGA, DIF y circuitos), díctalo en texto libre o contesta al agente"></textarea>
+    <button onclick="enviar()">Enviar</button>
+    <p class="traza" id="memoria"></p>
+  </div>
+</div>
+
+<script>
+function escaparHtml(texto) {
+  const div = document.createElement("div");
+  div.textContent = texto;
+  return div.innerHTML;
+}
+
+function pintarCuadros(cuadros) {
+  const html = cuadros.map(c => `
+    <div class="cuadro">
+      <b><a href="/cuadro/${c.id}">Cuadro de ${escaparHtml(c.tipo)} · ${escaparHtml(c.obra)}</a></b>
+      ${c.score !== undefined ? `<small>(score ${c.score})</small>` : ""}<br>
+      <small>${c.titulo ? escaparHtml(c.titulo) + " · " : ""}IGA ${escaparHtml(c.iga || "no tiene")} · ${c.n_diferenciales ?? c.diferenciales.length} diferenciales ·
+      ${c.n_circuitos ?? c.diferenciales.reduce((n, d) => n + d.circuitos.length, 0)} circuitos · ${c.fecha}</small>
+    </div>`).join("");
+  document.getElementById("listado").innerHTML = html || "<p>Sin resultados</p>";
+}
+
+async function cargarCuadros() {
+  const params = new URLSearchParams();
+  for (const id of ["tipo", "obra"]) {
+    const valor = document.getElementById(id).value;
+    if (valor) params.append(id, valor);
+  }
+  pintarCuadros(await (await fetch("/api/cuadros?" + params)).json());
+}
+
+async function buscar() {
+  const params = new URLSearchParams({ q: document.getElementById("q").value });
+  const tipo = document.getElementById("tipo").value;
+  if (tipo) params.append("tipo", tipo);
+  pintarCuadros(await (await fetch("/api/buscar?" + params)).json());
+}
+
+// La memoria vive en el servidor: el navegador solo guarda el ID de la
+// conversación. Un boceto nuevo es una conversación nueva.
+let conversacionId = crypto.randomUUID();
+
+function nuevoBoceto() {
+  conversacionId = crypto.randomUUID();
+  document.getElementById("chat").innerHTML = "";
+  document.getElementById("memoria").textContent = "";
+}
+
+function añadirAlChat(clase, texto) {
+  const div = document.createElement("div");
+  div.className = clase;
+  // Se escapa el texto (seguridad) y las URLs se convierten en enlaces; sin
+  // comillas en la URL, para que no se pueda salir del atributo href
+  div.innerHTML = escaparHtml(texto).replace(
+    /https?:\/\/[^\s)<"']+[^\s)<"'.,;:]/g, url => `<a href="${url}" target="_blank">${url}</a>`);
+  const chat = document.getElementById("chat");
+  chat.appendChild(div);
+  chat.scrollTop = chat.scrollHeight;
+  return div;
+}
+
+function pintarMemoria(m) {
+  if (!m) return;
+  const partes = [];
+  if (m.tipo) partes.push("cuadro de " + m.tipo);
+  if (m.obra) partes.push("obra: " + m.obra);
+  if (m.dudas_pendientes) partes.push("dudas pendientes: " + m.dudas_pendientes);
+  partes.push(m.estado);
+  if (m.herramientas && m.herramientas.length) partes.push("herramientas: " + [...new Set(m.herramientas)].join(", "));
+  document.getElementById("memoria").textContent = "Lo que recuerda el agente: " + partes.join(" · ");
+}
+
+async function enviar() {
+  const caja = document.getElementById("mensaje");
+  const texto = caja.value.trim();
+  if (!texto) return;
+  caja.value = "";
+  añadirAlChat("usuario", texto);
+  const pensando = añadirAlChat("traza", "revisando...");
+  let datos;
+  try {
+    const res = await fetch("/api/agente", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ conversacion_id: conversacionId, mensaje: texto }),
+    });
+    datos = await res.json();
+  } catch (error) {
+    datos = { error: "No he podido hablar con el servidor. ¿Está arrancado Ollama?" };
+  }
+  pensando.remove();
+  añadirAlChat("agente", datos.respuesta ?? datos.error ?? "Ha fallado algo.");
+  if (datos.memoria) pintarMemoria(datos.memoria);
+}
+
+async function preguntarNormativa() {
+  const q = document.getElementById("pregunta").value.trim();
+  if (!q) return;
+  const caja = document.getElementById("normativa");
+  caja.style.display = "block";
+  caja.textContent = "buscando...";
+  const datos = await (await fetch("/api/normativa?" + new URLSearchParams({ q }))).json();
+  caja.textContent = datos.respuesta + "\n\n" +
+    datos.fuentes.map((f, i) => `[${i + 1}] ${f.doc} · ${f.seccion} (score ${f.score})`).join("\n");
+}
+
+async function guardar() {
+  const res = await fetch("/api/agente/guardar", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ conversacion_id: conversacionId }),
+  });
+  const datos = await res.json();
+  añadirAlChat("traza", datos.mensaje);
+  pintarMemoria(datos.memoria);
+  if (datos.id) cargarCuadros();
+}
+
+cargarCuadros();
+</script>
+</body>
+</html>

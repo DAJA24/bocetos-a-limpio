@@ -1,0 +1,7 @@
+IGA: 4x25 A
+DIF 4x25 A 500 mA
+  - 4x32 A Fuerza acensor
+DIF 2x25 A 30 mA
+  - 2x10 A Alumbrado cavina
+  - 2x10 A Luz hueco
+  - 2x16? A Enchufe cuarto maq.

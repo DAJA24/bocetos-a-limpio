@@ -1,0 +1,29 @@
+caso      IGA a mano     leído    difs  circuitos  grupos
+caso 01       4x63 A         -   7/7     15/23      MAL
+caso 02       4x25 A    4x25 A   2/2      3/3        ok
+caso 03       4x32 A    4x32 A   2/2     10/10      MAL
+caso 04       4x25 A    4x25 A   3/3     11/14      MAL
+caso 05            -         -   1/1      1/1        ok
+caso 06            -         -   1/1      1/1        ok
+caso 07       4x40 A    4x40 A   7/6     16/16      MAL
+caso 08       4x25 A    4x25 A   5/5     13/14      MAL
+caso 09       2x25 A    2x25 A   1/1      5/5        ok
+caso 10       4x25 A    4x25 A   2/2      3/3        ok
+caso 11       4x25 A    4x25 A   2/2      3/3        ok
+caso 12       4x63 A    4x63 A   4/4      4/4        ok
+caso 13       2x40 A    2x40 A   1/1     15/15       ok
+caso 14            -         -   2/2      3/3        ok
+caso 15       2x25 A    2x25 A   2/2      4/4        ok
+caso 16       4x32 A    4x32 A   2/2     11/11      MAL
+caso 17       4x40 A    4x40 A   3/3      4/4        ok
+caso 18       4x25 A    4x25 A   2/2      3/3        ok
+caso 19       4x40 A    4x40 A   4/4      9/9        ok
+caso 20       4x40 A    4x40 A   2/0      4/2       MAL
+caso 21       4x32 A    4x32 A   3/3      6/6       MAL
+
+Casos con PDF: 21
+IGA bien:                 20/21
+Nº de diferenciales bien: 19/21
+Nº de circuitos bien:     17/21
+Circuitos en su diferencial (todos los grupos bien): 13/21
+Rótulos leídos igual:     113/144 (78%)

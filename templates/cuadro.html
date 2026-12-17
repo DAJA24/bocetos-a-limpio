@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Cuadro de {{ cuadro.tipo }} · {{ cuadro.obra }}</title>
+<style>
+  body { font-family: sans-serif; max-width: 700px; margin: 20px auto; padding: 0 16px; }
+  table { border-collapse: collapse; margin: 12px 0; width: 100%; }
+  td, th { border-bottom: 1px solid #ddd; padding: 5px 12px 5px 0; text-align: left; }
+  .dif td { background: #f4f4f4; font-weight: bold; }
+</style>
+</head>
+<body>
+<p><a href="/">volver al archivo</a></p>
+
+<!-- Ficha renderizada en el servidor con Jinja: los datos salen de SQLite -->
+<h1>Cuadro de {{ cuadro.tipo }}</h1>
+<p>Obra: {{ cuadro.obra }}{% if cuadro.titulo %} · {{ cuadro.titulo }}{% endif %} ·
+   {{ "pasado a limpio con el agente" if cuadro.origen == "agente" else "del archivo de planos" }}</p>
+<p><b>IGA {{ cuadro.iga or "no tiene (cuelga de otro cuadro)" }}</b></p>
+
+<table>
+  <tr><th>Aparato</th><th>Calibre</th><th>Circuito</th></tr>
+  {% for c in cuadro.sin_diferencial %}
+  <tr><td>Magnetotérmico (sin diferencial)</td><td>{{ c.calibre }}</td><td>{{ c.rotulo }}</td></tr>
+  {% endfor %}
+  {% for dif in cuadro.diferenciales %}
+  <tr class="dif"><td>Diferencial {{ loop.index }}</td><td>{{ dif.calibre }} {{ dif.ma }} mA</td><td></td></tr>
+    {% for c in dif.circuitos %}
+    <tr><td>Magnetotérmico</td><td>{{ c.calibre }}</td><td>{{ c.rotulo }}</td></tr>
+    {% endfor %}
+  {% endfor %}
+</table>
+</body>
+</html>

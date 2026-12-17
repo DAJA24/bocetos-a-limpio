@@ -1,0 +1,20 @@
+======================================================================
+ EXTRACCIÓN DE LOS PLANOS
+======================================================================
+Obras: 207 · planos leídos: 532 · con error: 0
+Circuitos: 3586 · sin rótulo: 578 · rótulos distintos: 1183
+Cuadros con IGA: 404 · sin circuitos: 10
+
+Tipos (del título del cajetín):
+  ascensor         133  (25.0%)
+  comunes          128  (24.1%)
+  sin etiqueta      92  (17.3%)
+  general           86  (16.2%)
+  garaje            66  (12.4%)
+  instalaciones     27  ( 5.1%)
+
+IGA (amperios): {7.5: 1, 10.0: 4, 16.0: 8, 20.0: 16, 25.0: 164, 30.0: 1, 32.0: 72, 38.0: 6, 40.0: 72, 50.0: 21, 60.0: 1, 63.0: 27, 80.0: 5, 100.0: 1, 125.0: 3, 160.0: 2}
+
+Títulos sin etiqueta más repetidos: [('ESQUEMA UNIFILAR', 34), ('CUADRO SECUNDARIO', 21), ('PLANO UNIFILAR', 9), (None, 5), ('UNIFILAR', 2), ('CUADRO CUARTO DE CONTADORES', 2)]
+
+Guardado: datos\planos.json y datos\cuadros.csv

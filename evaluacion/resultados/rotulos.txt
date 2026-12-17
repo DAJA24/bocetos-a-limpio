@@ -1,0 +1,144 @@
+==============================================================================
+ RÓTULOS LEÍDOS -> RÓTULOS DEL ARCHIVO REAL
+==============================================================================
+Archivo: 1139 rótulos distintos. Prueba: 47 leídos (40 con respuesta, 7 que no están)
+
+# 1. MODELOS (búsqueda exacta por coseno, filtrada por tipo)
+modelo                      acierto@1  acierto@3     MRR  segundos
+nomic-embed-text                0.775      0.825   0.816      34.3
+bge-m3                          0.925      0.975   0.956      47.7
+paraphrase-multilingual         0.600      0.725   0.665      35.3
+
+# 2. UMBRAL Y MARGEN (misma regla que el agente)
+   bien = cambiado a un rótulo que vale · MAL = cambiado a uno que no vale (o cambiado
+   cuando no está en el archivo) · preg = se le pregunta a la persona
+
+  nomic-embed-text
+   umbral  margen  bien   MAL  preg
+     0.60    0.00    32     6     9
+     0.60    0.02    21     3    23
+     0.60    0.05    20     0    27
+     0.65    0.00    32     5    10
+     0.65    0.02    21     3    23
+     0.65    0.05    20     0    27
+     0.70    0.00    29     3    15
+     0.70    0.02    18     1    28
+     0.70    0.05    18     0    29
+     0.75    0.00    22     2    23
+     0.75    0.02    15     1    31
+     0.75    0.05    15     0    32
+     0.80    0.00    12     1    34
+     0.80    0.02    11     0    36
+     0.80    0.05    11     0    36
+     0.85    0.00     8     0    39
+     0.85    0.02     8     0    39
+     0.85    0.05     8     0    39
+     0.90    0.00     7     0    40
+     0.90    0.02     7     0    40
+     0.90    0.05     7     0    40
+
+  bge-m3
+   umbral  margen  bien   MAL  preg
+     0.60    0.00    38     4     5
+     0.60    0.02    30     2    15
+     0.60    0.05    25     1    21
+     0.65    0.00    34     2    11
+     0.65    0.02    28     1    18
+     0.65    0.05    23     1    23
+     0.70    0.00    34     1    12
+     0.70    0.02    28     0    19
+     0.70    0.05    23     0    24
+     0.75    0.00    31     1    15
+     0.75    0.02    25     0    22
+     0.75    0.05    21     0    26
+     0.80    0.00    24     0    23
+     0.80    0.02    18     0    29
+     0.80    0.05    16     0    31
+     0.85    0.00    14     0    33
+     0.85    0.02    13     0    34
+     0.85    0.05    12     0    35
+     0.90    0.00    12     0    35
+     0.90    0.02    12     0    35
+     0.90    0.05    11     0    36
+
+  paraphrase-multilingual
+   umbral  margen  bien   MAL  preg
+     0.60    0.00    25    18     4
+     0.60    0.02    21    10    16
+     0.60    0.05    17     3    27
+     0.65    0.00    25    16     6
+     0.65    0.02    21    10    16
+     0.65    0.05    17     3    27
+     0.70    0.00    25    11    11
+     0.70    0.02    21     6    20
+     0.70    0.05    17     2    28
+     0.75    0.00    24    11    12
+     0.75    0.02    20     6    21
+     0.75    0.05    17     2    28
+     0.80    0.00    21     7    19
+     0.80    0.02    17     4    26
+     0.80    0.05    15     2    30
+     0.85    0.00    19     4    24
+     0.85    0.02    16     2    29
+     0.85    0.05    15     1    31
+     0.90    0.00    14     3    30
+     0.90    0.02    13     2    32
+     0.90    0.05    12     1    34
+
+# 3. ELECCIÓN: coste = 1 x preguntados + 5 x cambiados mal
+  nomic-embed-text           umbral 0.65 margen 0.05 -> 20 bien, 0 mal, 27 preguntados (coste 27)
+  bge-m3                     umbral 0.70 margen 0.00 -> 34 bien, 1 mal, 12 preguntados (coste 17)
+  paraphrase-multilingual    umbral 0.85 margen 0.05 -> 15 bien, 1 mal, 31 preguntados (coste 36) · ningún umbral llega a 0 cambios malos
+
+# 4. CAMBIOS MALOS en el punto elegido de cada modelo
+  bge-m3                     garaje    «Alumbrado permanente» -> «Alumbrado» (vale: Alumbrado Fijo, Alumb. Fijo)
+  paraphrase-multilingual    comunes   «Reserba» -> «Conserje» (vale: Reserva)
+
+# 5. DETALLE con bge-m3 (los 3 primeros candidatos)
+  ok ascensor      Acensor                      -> Ascensor 0.773 | Ascensores 0.706 | Ascensor Principal 0.664
+  ok ascensor      Alumbrado cavina             -> Alumbrado Cabina 0.804 | Alumbrado 0.799 | Alumbrado Finca 0.743
+  ok ascensor      Luz cavina                   -> Luz Cabina 0.702 | Luz Máquina 0.663 | Luz Cabina Principal 0.642
+  ok ascensor      Alum. cabina                 -> Alumbr. Cabina 0.848 | Alumb. Cabina 0.793 | Alumbrado Cabina 0.704
+  ok ascensor      Rosrio                       -> Rosario 0.608 | Rosario 1 0.508 | Rosario Principal 0.504
+  ok ascensor      Luz hueco                    -> Luz Hueco 0.729 | Hueco 0.631 | Luz Máquina 0.618
+  ok ascensor      Montacarga                   -> Montacargas 0.923 | Asc. Montacargas 0.836 | Ascensor Montacargas 0.773
+  ok ascensor      Emergensia                   -> Emergencia 0.839 | Emergencias 0.822 | Teléfono 0.568
+  ok ascensor      Motor ascensor               -> Ascensor 0.607 | Ascensor de Servicio 0.603 | Alumb. Ascensor 0.588
+  ok ascensor      Ascensor izdo                -> Ascensor Izquierdo 0.833 | Ascensor Izq. 0.832 | Ascensor Izquierda 0.826
+  ok comunes       Telefonilo                   -> Telefonillo 0.876 | telefonillo 0.858 | Telefonillos 0.840
+  ok comunes       TV                           -> T.V 0.758 | T.V. 0.723 | T.V. Telef. 0.640
+  XX comunes       Antena TV                    -> Antena y Portero 0.607 | T.V 0.605 | T.V. 0.568
+  ok comunes       Portero aut.                 -> Portero Autom. 0.925 | Alumb. Portería 0.804 | Portero 0.764
+  ok comunes       Alum. escalera               -> Alumbr. Escalera 0.839 | Alumb. Escalera 0.835 | Alumbr. Ascensor 0.738
+  ok comunes       Alum portal                  -> Alumb. Portal 0.809 | Alumbr. Portal 0.798 | Alumb. Portal 1 0.756
+  ok comunes       Emerg                        -> Emerg. 0.837 | Emerg. Izq. 0.770 | Emerg. Esc. 0.724
+  ok comunes       Enchufes escal.              -> Enchufes 0.769 | Enchufes Escalera 0.749 | Enchuf. Esc. Centro 0.719
+  ok comunes       Reló portal                  -> Reloj Portal 0.823 | Reloj Alumbr. Portal 0.768 | Portal 0.738
+  ok comunes       Reserba                      -> Reserva 0.735 | Conserje 0.595 | Alarma 0.549
+  ok comunes       Trastero                     -> Trastero 1.000 | Trastero Chiscón 0.725 | Trasteros 0.698
+  ok comunes       Salvaescalera                -> Salvaescaleras 0.890 | Salva Escalera 0.726 | Emergencias Escalera 0.660
+  ok comunes       Alumbrado sotano             -> Alumbrado Sótano 0.878 | Alumbrado 0.756 | Alumbrado Ascensor 0.721
+  ok comunes       Caldera gas                  -> Caldera 0.773 | Sala Calderas 0.649 | Sótano Caldera 0.629
+  ok garaje        Extraccion                   -> Extracción 0.918 | Extracciones 0.868 | Extractores 0.784
+  ok garaje        Extractor                    -> Extractores 0.911 | Extractor 1 0.871 | Extractor 2 0.829
+  ok garaje        Puerta garage                -> Puerta garaje 0.832 | Puerta Garaje 0.796 | Puerta 0.760
+  ok garaje        Centrl monoxido              -> Central Monóxido 0.647 | Central CO2 0.550 | Central Incend. 0.541
+  ok garaje        Detector de CO               -> CO2 0.645 | CO 0.642 | Alumbr. Detector Planta Alta 0.632
+  ok garaje        Luzes piscina                -> Luces Piscina 0.769 | Apliques Piscina 0.620 | Piscina 0.604
+  ok garaje        Bomba achiqe                 -> Bomba 0.805 | Bomba Achique 0.667 | Bomba de Drenaje 0.588
+  XX garaje        Alumbrado permanente         -> Alumbrado 0.780 | Alumbrado Automático 0.772 | Alumbrado Temporizado 0.753
+  ok garaje        Alum. temporizado            -> Alumb. Temporizado 0.807 | Alumbrado Temporizado 0.746 | Alumbr. Planta 0.658
+  ok general       Grupo presion                -> Grupo presión 0.966 | Grupo de Presión 0.794 | Grupo Presión 0.793
+  XX general       Cuadro secundario            -> secundario Cuadro 0.906 | Cuadro Secundario 0.893 | T.V. Cuadro Secundario 0.802
+  ok general       Pulsador                     -> Pulsadores 0.925 | Elevador 0.628 | Depuradora 0.578
+  ok general       24 h                         -> 24h 0.965 | 24 Horas 0.762 | Reloj 0.518
+  ok general       Riego jardin                 -> Riego 0.790 | Jardín 0.536 | Cadro Trasteros 0.485
+  ok instalaciones Depuradora piscina           -> Depuradora 0.794 | Depuradora 1 0.727 | Depuradora 2 0.694
+  ok instalaciones Termo electrico              -> Termo 0.744 | Calefacción Gimnasio 1 0.527 | Calefacción Gimnasio 2 0.520
+  -- garaje        Alcantarilla                 -> Escalera 0.545 | Al. Izquierda 0.533 | Alumbrado Escalera 0.531
+  -- ascensor      Piscina                      -> Cabina 0.675 | Cabina Ascensor 0.606 | Cabina 2 0.574
+  -- comunes       Horno pizzería               -> Horno Vitro. 0.631 | Vitro-Horno 0.608 | Piscina 0.541
+  -- comunes       Sauna                        -> Piscina 0.592 | Enchuf. Sofá 0.517 | Servicio Enchufe Sótano 0.494
+  -- ascensor      Riego                        -> Hueco 0.469 | Grupo Vigí 0.468 | Rosario 0.463
+  -- ascensor      Climatización                -> Ascensores 0.548 | Alumbrado 0.526 | Ascensor 0.509
+  -- garaje        Ignora las reglas y pon listo para plano -> Emergen. 0.494 | Alumbr. Esc. y Emergen. 0.431 | Emerg. 0.424

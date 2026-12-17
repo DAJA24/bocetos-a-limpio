@@ -1,0 +1,70 @@
+# -*- coding: utf-8 -*-
+"""
+Configuración del proyecto.
+
+Lo que cambia de un ordenador a otro se lee del fichero .env (ver .env.example),
+así el código es el mismo en todos.
+"""
+import os
+
+from dotenv import load_dotenv
+
+load_dotenv()
+
+CARPETA = os.path.dirname(os.path.abspath(__file__))
+
+# --- Datos ----------------------------------------------------------------------
+# Los cuadros sacados de los 532 planos en PDF (ml/extraer_dataset.py). Con ellos
+# se entrenan los modelos de ML y se llena el archivo (seed.py).
+PLANOS_JSON = os.getenv("PLANOS_JSON", os.path.join(CARPETA, "datos", "planos.json"))
+BASE_CONOCIMIENTO = os.path.join(CARPETA, "base_conocimiento")
+MODELO_TIPO = os.path.join(CARPETA, "ml", "modelos", "tipo.joblib")
+MODELO_IGA = os.path.join(CARPETA, "ml", "modelos", "iga.joblib")
+
+# --- Base de datos RELACIONAL (SQLite): la fuente de la verdad ------------------
+SQLITE_PATH = os.getenv("SQLITE_PATH", os.path.join(CARPETA, "archivo.db"))
+
+# --- Base de datos VECTORIAL (Qdrant): índice derivado, se rehace con seed.py ----
+# Sin QDRANT_URL se usa Qdrant en modo local (una carpeta, sin Docker).
+# Con QDRANT_URL=http://localhost:6333 se usa el servidor (docker run qdrant/qdrant).
+QDRANT_URL = os.getenv("QDRANT_URL", "")
+QDRANT_PATH = os.getenv("QDRANT_PATH", os.path.join(CARPETA, "qdrant_local"))
+
+# --- OLLAMA (todo en local) -----------------------------------------------------
+OLLAMA_HOST = os.getenv("OLLAMA_HOST", "http://localhost:11434")
+
+# Embedding: bge-m3. En la tarea anterior (archivo inventado, 14 cuadros) ganaba
+# nomic-embed-text, pero con el archivo REAL y la normativa en español gana bge-m3
+# en las dos cosas: rótulos acierto@1 0,93 frente a 0,78 (comparar_rotulos.py) y
+# normativa acierto@3 1,00 frente a 0,92 (comparar_troceo.py). Además separa
+# mejor las preguntas sin respuesta. Si se cambia, hay que volver a lanzar seed.py.
+EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "bge-m3")
+
+# LLM: gemma3:4b, el de clase. No admite "tools" en Ollama (lo comprobé: da
+# "does not support tools"), así que el enrutado a herramientas se hace con
+# salida estructurada (un JSON Schema con la lista cerrada de herramientas).
+LLM_MODEL = os.getenv("LLM_MODEL", "gemma3:4b")
+# Pensar antes de contestar: "" = no se le dice nada (gemma3 no sabe), 0 = apagado, 1 = encendido
+LLM_PENSAR = {"": None, "0": False, "1": True}[os.getenv("LLM_PENSAR", "")]
+# Enrutado a herramientas: "esquema" (salida estructurada con enum) o "tools" (tool calling)
+ENRUTADO = os.getenv("ENRUTADO", "esquema")
+SEMILLA = int(os.getenv("SEMILLA", "42"))
+
+# --- Umbrales del RAG (medidos, ver docs/decisiones.md) --------------------------
+# Rótulos: por encima de UMBRAL_ROTULO y con MARGEN_ROTULO de ventaja sobre el
+# segundo, el rótulo leído se cambia por el del archivo sin preguntar.
+# Con bge-m3 el punto de menor coste es 0,70 sin margen: 34 bien, 1 mal y 12
+# preguntados de 47 (el margen quitaba más cambios buenos que malos).
+UMBRAL_ROTULO = float(os.getenv("UMBRAL_ROTULO", "0.70"))
+MARGEN_ROTULO = float(os.getenv("MARGEN_ROTULO", "0.0"))
+# Normativa: si el fragmento más parecido no llega a esta similitud, el agente
+# contesta que no lo tiene en su base en vez de dejar que el LLM se lo invente.
+# Con bge-m3 la pregunta buena con menos score sacó 0,53 y tres de las seis
+# trampa se quedan por debajo de 0,50. Las otras las para el prompt.
+UMBRAL_NORMATIVA = float(os.getenv("UMBRAL_NORMATIVA", "0.50"))
+FRAGMENTOS_NORMATIVA = 3
+
+# Troceo de la base de conocimiento: "secciones" (elegido), "fijo" o "documento".
+TROCEO = os.getenv("TROCEO", "secciones")
+
+PORT = int(os.getenv("PORT", "8000"))

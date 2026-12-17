@@ -1,0 +1,6 @@
+.env
+archivo.db
+qdrant_local/
+__pycache__/
+*.pyc
+.venv/
