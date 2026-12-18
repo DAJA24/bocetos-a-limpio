@@ -176,5 +176,15 @@ class Abrir(unittest.TestCase):
             vision.abrir(b"esto no es una foto")
 
 
+
+class Material(unittest.TestCase):
+    def test_lista_material_agrupa_y_cuenta(self):
+        import herramientas
+        filas = herramientas.lista_material(cuadro(A + "\nDIF 2x40 A 30 mA\n- 2x10 A Reloj"))
+        self.assertEqual(filas[0], {"aparato": "Interruptor general", "calibre": "4x40 A", "ma": None, "unidades": 1})
+        self.assertIn({"aparato": "Diferencial", "calibre": "2x40 A", "ma": 30, "unidades": 2}, filas)
+        self.assertIn({"aparato": "Magnetotérmico", "calibre": "2x10 A", "ma": None, "unidades": 2}, filas)
+        self.assertEqual(sum(f["unidades"] for f in filas), 8)
+
 if __name__ == "__main__":
     unittest.main()

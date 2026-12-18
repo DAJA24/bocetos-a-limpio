@@ -31,5 +31,16 @@
     {% endfor %}
   {% endfor %}
 </table>
+
+<!-- Lo que se lleva a otros documentos: sale de los datos revisados, no del modelo -->
+<h2>Lista de material</h2>
+<table>
+  <tr><th>Aparato</th><th>Calibre</th><th>Sensibilidad</th><th>Unidades</th></tr>
+  {% for m in material %}
+  <tr><td>{{ m.aparato }}</td><td>{{ m.calibre }}</td><td>{{ (m.ma ~ " mA") if m.ma else "" }}</td><td>{{ m.unidades }}</td></tr>
+  {% endfor %}
+</table>
+<p><a href="/cuadro/{{ cuadro.id }}/material.csv">Descargar la lista (CSV)</a> ·
+   <a href="/cuadro/{{ cuadro.id }}/datos.json">Datos del cuadro (JSON)</a></p>
 </body>
 </html>

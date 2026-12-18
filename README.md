@@ -35,6 +35,7 @@ flowchart LR
 6. **Revisión**: reglas programadas (cada error con el apartado de la normativa que lo apoya, sacado del RAG), IGA leído contra el estimado, tipo dicho contra el deducido, lo habitual en el archivo y los cuadros parecidos. gemma3 solo redacta la nota; el veredicto lo da el código.
 7. **Preguntas**: después, cada pregunta del técnico se enruta a una herramienta (normativa, IGA, tipo, archivo, cuadros parecidos, la revisión o fuera de tema) con salida estructurada y se contesta citando la fuente.
 8. **Guardar**: sin errores, el cuadro va a SQLite y a Qdrant.
+9. **Datos**: la ficha de cada cuadro da su lista de material (CSV) y sus datos (JSON), para el presupuesto, el pedido o el programa de planos.
 
 ## Montarlo desde cero
 

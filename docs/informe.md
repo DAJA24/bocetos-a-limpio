@@ -55,6 +55,7 @@ Todo corre en local: Ollama con gemma3:4b (el LLM) y bge-m3 (los embeddings), Qd
 | 5. Revisión | Errores (con el apartado de la norma), avisos, interruptor general leído contra el estimado y cuadros parecidos | Reglas, Qdrant `normativa` y `cuadros`, regresión |
 | 6. Preguntas | Cada pregunta del técnico va a una de 7 herramientas y se contesta con su fuente | gemma3 con un `enum` en el esquema |
 | 7. Guardar | Solo si no hay errores | SQLite y Qdrant |
+| 8. Datos | De cada cuadro guardado sale su lista de material (aparatos agrupados y contados) y sus datos en JSON, para llevarlos al presupuesto, al pedido o al programa de planos | Código, sin modelo |
 
 Las 7 herramientas: `tipo_de_cuadro`, `estimar_iga`, `normalizar_rotulos`, `consultar_normativa`, `cuadros_parecidos`, `como_va_en_el_archivo` y `leer_dictado`. Cada respuesta dice de dónde sale y la web enseña qué herramientas se han usado.
 

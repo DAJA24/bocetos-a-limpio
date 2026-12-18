@@ -21,9 +21,11 @@
  Arrancar:  python app.py   ->  http://localhost:8000
 =============================================================================
 """
+import csv
+import io
 import logging
 
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, Response, jsonify, render_template, request
 
 import agente
 import config
@@ -54,7 +56,30 @@ def pagina_cuadro(cuadro_id):
     cuadro = db.obtener_cuadro(cuadro_id)
     if not cuadro:
         return "Este cuadro no está en el archivo", 404
-    return render_template("cuadro.html", cuadro=cuadro)
+    return render_template("cuadro.html", cuadro=cuadro, material=herramientas.lista_material(cuadro))
+
+
+@app.get("/cuadro/<int:cuadro_id>/datos.json")
+def datos_cuadro(cuadro_id):
+    # Lo que se lleva a otros documentos (presupuesto, pedido, certificado): el cuadro y su lista de material
+    cuadro = db.obtener_cuadro(cuadro_id)
+    if not cuadro:
+        return jsonify({"error": "Este cuadro no está en el archivo"}), 404
+    return jsonify({"cuadro": cuadro, "material": herramientas.lista_material(cuadro)})
+
+
+@app.get("/cuadro/<int:cuadro_id>/material.csv")
+def material_cuadro(cuadro_id):
+    cuadro = db.obtener_cuadro(cuadro_id)
+    if not cuadro:
+        return "Este cuadro no está en el archivo", 404
+    salida = io.StringIO()
+    escritor = csv.writer(salida, delimiter=";")
+    escritor.writerow(["aparato", "calibre", "sensibilidad_mA", "unidades"])
+    for fila in herramientas.lista_material(cuadro):
+        escritor.writerow([fila["aparato"], fila["calibre"], fila["ma"] or "", fila["unidades"]])
+    return Response(salida.getvalue(), mimetype="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": f"attachment; filename=material_cuadro_{cuadro_id}.csv"})
 
 
 # ---------------------------------------------------------------------------
