@@ -1,5 +1,7 @@
 # Bocetos a limpio
 
+![Del boceto a mano al plano: la foto, el agente que la revisa y el plano limpio](docs/portada.jpg)
+
 Un agente que pasa a limpio los bocetos a mano de cuadros eléctricos de una oficina técnica: de la foto del boceto al cuadro revisado, con su lista de material y su plano.
 
 Trabajo final de la 1.ª evaluación de **Modelos de IA** y **Sistemas de Aprendizaje Automático**. Daniel Alarcón.
