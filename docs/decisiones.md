@@ -220,7 +220,7 @@ Se apaga con `VISION_JUEZ=0`; si no contesta, el sistema sigue igual, con las du
 
 Primero probé a quitar el segundo lector preguntando al modelo de decisión cada dato con sí o no: 8 dudas de 44. Dándole opciones (el valor leído y los vecinos) bajan a 3 de 47, y con eso me quedé.
 
-El texto (dictado a JSON, nota, normativa, enrutado) lo hace por defecto gemma3:4b en Ollama: es el de clase y cabe en 6 GB. Medí también el Qwen 4 de 35B que ya uso para la foto: 8 de 8 dictados perfectos frente a 4 de 8, enrutado 100 % frente a 88 %, 6 de 6 trampas frente a 5, y la batería en 138 s frente a 661 (medición, apartado 10). No lo pongo por defecto porque necesita una gráfica de 16 GB y LM Studio, y quien corrija tiene que poder arrancarlo; se activa con `LLM_MODEL` en `.env`. Que el veredicto lo dé el código hace que el cambio de modelo no toque las reglas: los 12 escenarios pasan con los dos.
+El texto (dictado a JSON, nota, normativa, enrutado) lo hace **Qwen 4 de 35B en LM Studio**, el mismo modelo que lee la foto. Empecé con gemma3:4b en Ollama, el de clase, y con él están hechos los experimentos de prompting y las comparaciones de este documento (por eso se le nombra en ellas). Al medir los dos con las mismas pruebas, temperatura 0 y semilla 42, Qwen 4 fue mejor en todo lo que gemma fallaba: 8 de 8 dictados frente a 4 de 8, ningún dato inventado frente a 4, enrutado 100 % frente a 88 %, 6 de 6 trampas frente a 5, y la batería entera en 138 s frente a 661 s. gemma3:4b se queda como alternativa para una gráfica de 6 GB (`LLM_MODEL=gemma3:4b`).
 
 
 ## 11. Límites que conozco

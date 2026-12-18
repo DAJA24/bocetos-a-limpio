@@ -358,7 +358,7 @@ Límites de esta medición: son 4 bocetos de una sola obra y un solo técnico; l
 
 ## 10. El modelo de texto: gemma3:4b frente a Qwen 4
 
-Todo lo anterior está medido con gemma3:4b en Ollama, el modelo de clase, que cabe en una gráfica de 6 GB. El último día probé el mismo Qwen 4 de 35B que lee la foto (en LM Studio, gráfica de 16 GB) en el trabajo de texto, con las mismas pruebas, temperatura 0 y semilla 42:
+El modelo de texto del proyecto es **Qwen 4 de 35B en LM Studio**. Los apartados 4 a 8 están medidos con gemma3:4b en Ollama, el modelo de clase con el que empecé y con el que hice los experimentos de prompting. Después medí Qwen 4 con las mismas pruebas, temperatura 0 y semilla 42, y me quedé con él:
 
 | Prueba | gemma3:4b | Qwen 4 35B |
 |---|---|---|
@@ -371,7 +371,7 @@ Todo lo anterior está medido con gemma3:4b en Ollama, el modelo de clase, que c
 | Escenarios del agente (12) | 12 | 12 |
 | Batería entera | 661 s | 138 s |
 
-Qwen 4 es mejor en todo lo que gemma fallaba y cinco veces más rápido. Aun así el modelo por defecto del repositorio sigue siendo gemma3:4b: es el de clase, corre en cualquier portátil con Ollama y todos los experimentos de prompting del apartado 8 están hechos con él. Qwen 4 se activa con una línea en `.env` (`LLM_MODEL=lmstudio:...`) y es el que uso en mi ordenador. Una cosa no mejora: con tool calling de verdad Qwen 4 acierta el 68 % del enrutado; con salida estructurada, el 100 %, que es lo que usa el agente.
+Qwen 4 es mejor en todo lo que gemma fallaba y cinco veces más rápido, así que es el modelo por defecto. Pide una gráfica de 16 GB; con 6 GB se usa gemma3:4b con una línea en `.env` (`LLM_MODEL=gemma3:4b`). Una cosa no mejora: con tool calling de verdad Qwen 4 acierta el 68 % del enrutado; con salida estructurada, el 100 %, que es lo que usa el agente.
 
 Detalle: `evaluacion/resultados/llm.md` (11 modelos) y `bateria_qwen4.md`.
 
