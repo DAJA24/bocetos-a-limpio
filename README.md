@@ -26,7 +26,7 @@ flowchart LR
     A -->|7 preguntas| RT[enrutado con<br/>salida estructurada] --> H[herramienta + fuente]
 ```
 
-0. **Foto** (opcional): se sube la foto del boceto y la leen dos modelos por separado, uno local en LM Studio y Gemini Flash Lite. El código compara las dos lecturas: lo que coincide vale y lo que no se marca con `?` y pasa a ser una duda (`vision.py`). Hace falta LM Studio con un modelo con visión y `GEMINI_API_KEY` en `.env`; con `VISION_NUBE=0` la foto no sale del ordenador.
+0. **Foto** (opcional): se sube la foto del boceto. La lee un modelo local en LM Studio (Qwen 4) y un modelo de decisión, Gemini Decisions, revisa cada dato sobre la foto con una pregunta cerrada (`vision.revisar`). Lo que confirma vale; lo que no, se marca con `?` y pasa a ser una duda. Con `VISION_SEGUNDO_LECTOR=1` vuelve el montaje anterior (dos lectores que se comparan y un juez).
 1. **Leer**: si la lectura viene en líneas (`IGA: 4x40 A`, `DIF 2x40 A 30 mA`, `- 2x10 A Alumbrado`) la leen expresiones regulares; si viene dictada en texto libre, gemma3 la pasa a JSON con salida estructurada.
 2. **Tipo**: si el boceto no dice de qué es el cuadro, lo deduce el clasificador. Si no llega al 80 % de confianza, pregunta entre los dos tipos más probables.
 3. **Obra**: si falta, la pregunta.
@@ -36,7 +36,7 @@ flowchart LR
 7. **Preguntas**: después, cada pregunta del técnico se enruta a una herramienta (normativa, IGA, tipo, archivo, cuadros parecidos, la revisión o fuera de tema) con salida estructurada y se contesta citando la fuente.
 8. **Guardar**: sin errores, el cuadro va a SQLite y a Qdrant.
 9. **Datos**: la ficha de cada cuadro da su lista de material (CSV) y sus datos (JSON), para el presupuesto, el pedido o el programa de planos.
-   La foto la leen dos modelos (Qwen 4 local y Gemini) y se comparan; las dudas de calibre que quedan las juzga un modelo de decisión, Gemini Decisions, mirando la foto (`vision.juzgar`).
+   La foto la lee Qwen 4 en local y cada dato lo revisa un modelo de decisión, Gemini Decisions, mirando la foto (`vision.revisar`).
 10. **Plano**: si el motor de planos de la oficina está en el ordenador (`PLANOS_DIR`), la ficha enseña el unifilar dibujado con esos datos. Lo dibuja ese motor, sin modelo; aquí solo se le pasan los datos (`plano.py`).
 
 ## Montarlo desde cero

@@ -129,6 +129,22 @@ def leer_local(foto_b64: str, rapido: bool = False) -> str:
     return re.sub(r"<think>.*?(?:</think>|$)", "", datos["choices"][0]["message"].get("content") or "", flags=re.S)
 
 
+def leer_rotulo_local(foto_b64: str, calibre: str) -> str:
+    """Segunda mirada del lector local a una sola cosa: el rótulo de un magnetotérmico
+    que leyó sin él. Devuelve el rótulo o cadena vacía."""
+    cuerpo = {"model": config.VISION_LOCAL_MODEL, "temperature": 0, "max_tokens": 60, "reasoning_effort": "none",
+              "messages": [{"role": "user", "content": [
+                  {"type": "text", "text": f"En este boceto a mano de un cuadro eléctrico hay un magnetotérmico de {calibre}. "
+                   "Escribe SOLO el rótulo que tiene escrito al lado o debajo (a qué circuito va), tal como está. "
+                   "Si no tiene rótulo, escribe NADA."},
+                  {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + foto_b64}}]}]}
+    with UN_LOCAL_A_LA_VEZ:
+        datos = _post(config.VISION_LOCAL_URL.rstrip("/") + "/chat/completions", cuerpo, {}, config.VISION_LOCAL_ESPERA)
+    texto = re.sub(r"<think>.*?(?:</think>|$)", "", datos["choices"][0]["message"].get("content") or "", flags=re.S)
+    texto = texto.strip().splitlines()[0].strip(" .:«»\"'-") if texto.strip() else ""
+    return "" if texto.upper() == "NADA" or len(texto) > 60 else texto
+
+
 def leer_local_rapido(foto_b64: str) -> str:
     return leer_local(foto_b64, rapido=True)
 
@@ -516,6 +532,164 @@ def juzgar(foto_b64: str, texto: str, a: dict, b: dict) -> tuple[str, list]:
     return "\n".join(l for l in lineas if l is not None), resueltas
 
 
+SERIE_A = [6, 10, 16, 20, 25, 32, 40, 50, 63, 80, 100, 125]
+
+
+def _vecinos(calibre: str) -> list:
+    """El calibre leído y los de al lado en la serie normal, con los mismos polos: «2x16 A» -> 2x10, 2x16, 2x20."""
+    m = re.match(r"(\d)x(\d+)", calibre or "")
+    if not m:
+        return []
+    polos, amperios = m.group(1), int(m.group(2))
+    if amperios not in SERIE_A:
+        return [f"{polos}x{amperios}"]
+    i = SERIE_A.index(amperios)
+    return [f"{polos}x{a}" for a in SERIE_A[max(0, i - 1):i + 2]]
+
+
+def recuperar_sin_rotulo(cuadro: dict, foto_b64: str, notas: list) -> dict:
+    """Un magnetotérmico leído sin rótulo («- 2x10 A») se queda fuera del cuadro. Si solo
+    hay un sitio donde puede ir (un diferencial o ninguno), el lector local mira otra vez
+    solo ese rótulo y el circuito vuelve al cuadro, para que el revisor lo compruebe."""
+    sueltos = [m.group(1) for m in (re.fullmatch(r"-?\s*(\d+x\d+)\s*A?", l.strip()) for l in cuadro.get("no_entendidas", [])) if m]
+    if not sueltos or len(cuadro["diferenciales"]) > 1:
+        return cuadro
+    cuadro = dict(cuadro, no_entendidas=[l for l in cuadro["no_entendidas"] if not re.fullmatch(r"-?\s*\d+x\d+\s*A?", l.strip())])
+    destino = cuadro["diferenciales"][0]["circuitos"] if cuadro["diferenciales"] else cuadro["sin_diferencial"]
+    for calibre in sueltos:
+        try:
+            rotulo = leer_rotulo_local(foto_b64, calibre + " A")
+        except (OSError, http.client.HTTPException, RuntimeError, LookupError, TypeError, ValueError):
+            rotulo = ""
+        destino.append({"calibre": calibre + " A", "leido": rotulo, "rotulo": rotulo})
+        notas.append(f"«{calibre} A» se leyó sin rótulo: el lector local lo ha mirado otra vez" +
+                     (f" y pone «{rotulo}»" if rotulo else " y no lo ve: pregúntalo"))
+    return cuadro
+
+
+def preguntas_al_revisor(cuadro: dict) -> dict:
+    """Una pregunta cerrada por cada dato leído: {clave: (pregunta, valor leído)}.
+    Claves: ("iga",), ("dif", n), ("ma", n), ("cir", n, k) con n = -1 para los circuitos sin diferencial.
+    Las opciones son el valor leído y los calibres vecinos: el revisor confirma, corrige o dice que no está."""
+    def calibre(que, leido, falta=None):
+        criterios = {o: f"pone {o}" for o in _vecinos(leido)}
+        if falta:
+            criterios["no_esta"] = falta
+        criterios["otro"] = "pone otra cosa o no se lee"
+        return {"type": "choice", "instructions": que, "criteria": criterios}, leido[:-2].strip()
+
+    preguntas = {}
+    if cuadro["iga"]:
+        preguntas[("iga",)] = calibre("En la cabecera del esquema, ¿qué calibre tiene escrito el interruptor general "
+                                      "(el primero, arriba, del que cuelga todo)?", cuadro["iga"])
+    grupos = [(-1, None, cuadro["sin_diferencial"])] + [(n, d, d["circuitos"]) for n, d in enumerate(cuadro["diferenciales"])]
+    for n, dif, circuitos in grupos:
+        con_rotulo = [c for c in circuitos if _clave(c["leido"])]
+        if dif and (con_rotulo or len(cuadro["diferenciales"]) == 1):
+            de = (f"El diferencial del que cuelga el circuito rotulado «{con_rotulo[0]['leido']}» (o un rótulo muy parecido)"
+                  if con_rotulo else "El único diferencial del esquema")
+            preguntas[("dif", n)] = calibre(f"{de}, ¿qué calibre tiene escrito?", dif["calibre"])
+            preguntas[("ma", n)] = ({"type": "choice", "instructions": f"{de}, ¿qué sensibilidad en mA tiene escrita?",
+                                     "criteria": {"30": "pone 30 mA", "300": "pone 300 mA", "500": "pone 500 mA",
+                                                  "otro": "pone otra cosa o no se lee"}}, str(dif["ma"]))
+        for k, c in enumerate(circuitos):
+            if _clave(c["leido"]):
+                preguntas[("cir", n, k)] = calibre(f"¿Qué calibre tiene escrito el magnetotérmico del circuito rotulado "
+                                                   f"«{c['leido']}» (o un rótulo muy parecido: la letra es a mano)?", c["calibre"],
+                                                   falta="en el boceto no hay ningún circuito con ese rótulo ni con uno parecido")
+    return preguntas
+
+
+def revisar(foto_b64: str, cuadro: dict) -> dict | None:
+    """El revisor. Un solo lector (Qwen 4) y un modelo de decisión (Gemini Decisions)
+    que mira la foto y contesta una pregunta cerrada por cada dato: no escribe, elige
+    una opción y da su probabilidad. Con el umbral pasado: si elige lo leído, el dato
+    es firme; si elige otro calibre, se corrige; si dice que ese circuito no está, se
+    quita. Por debajo del umbral, el dato queda como duda para el técnico.
+    Devuelve {texto, datos, firmes, dudas, notas, detalle}; None si el revisor no contesta."""
+    preguntas = preguntas_al_revisor(cuadro)
+    if not preguntas or not config.VISION_JUEZ or not nube_activa():
+        return None
+    ids = {f"q{i}": clave for i, clave in enumerate(preguntas)}
+    cuerpo = {"model": config.VISION_JUEZ_MODEL,
+              "input": [{"type": "text", "text": "Foto de un boceto a mano del esquema unifilar de un cuadro eléctrico."},
+                        {"type": "image", "data": foto_b64, "mime_type": "image/jpeg"}],
+              "questions": {i: preguntas[clave][0] for i, clave in ids.items()}}
+    try:
+        respuestas = _post("https://generativelanguage.googleapis.com/v1beta/decisions", cuerpo,
+                           {"x-goog-api-key": config.GEMINI_API_KEY.strip()}, config.VISION_NUBE_ESPERA).get("answers", {})
+    except (OSError, http.client.HTTPException, ValueError) as error:
+        log.warning("el revisor no contesta: %s %s", type(error).__name__, getattr(error, "code", ""))
+        return None
+    veredictos, notas, detalle = {}, [], []
+    for i, clave in ids.items():
+        pregunta, leido = preguntas[clave]
+        r = respuestas.get(i) or {}
+        elegido, seguro = r.get("choice"), r.get("confidence", 0)
+        if seguro < config.VISION_JUEZ_UMBRAL or elegido in (None, "otro"):
+            veredicto = ("duda", leido)
+        elif elegido == "no_esta":
+            veredicto = ("quitar", leido)
+        elif elegido == leido:
+            veredicto = ("firme", leido)
+        elif clave == ("iga",):
+            veredicto = ("corregido", elegido)        # el interruptor general es único: no hay con cuál confundirlo
+        else:
+            # lector y revisor no dicen lo mismo y hay rótulos parecidos (medido: una corrección así fue falsa
+            # con 0,96 de seguridad): no decide ninguno, es una duda con lo que ve cada uno
+            veredicto = ("duda", leido)
+            notas.append(f"«{leido}» ({pregunta['instructions'].split('«')[-1].split('»')[0]}): "
+                         f"el revisor ve {elegido}; no coinciden, te lo pregunto")
+        veredictos[clave] = veredicto
+        detalle.append({"pregunta": pregunta["instructions"], "leido": leido, "elegido": elegido, "seguro": round(seguro, 3),
+                        "probabilidades": {k: round(v, 3) for k, v in (r.get("probabilities") or {}).items()},
+                        "veredicto": veredicto[0]})
+
+    def valor(clave, actual, unidad=" A"):
+        """(valor, ¿duda?) de un dato después del revisor. Lo que no se pudo preguntar es duda."""
+        que, nuevo = veredictos.get(clave, ("duda", None))
+        if que == "corregido":
+            notas.append(f"revisor: «{actual}» en la foto pone {nuevo}{unidad} ({preguntas[clave][0]['instructions']})")
+            return (f"{nuevo}{unidad}" if unidad == " A" else int(nuevo)), False
+        return actual, que != "firme"
+
+    nuevo, dudas, firmes = dict(cuadro, diferenciales=[], sin_diferencial=[], dudas=[]), [], 0
+
+    def circuitos_de(n, n_nuevo, circuitos):
+        nonlocal firmes
+        salida = []
+        for k, c in enumerate(circuitos):
+            if veredictos.get(("cir", n, k), ("", ""))[0] == "quitar":
+                notas.append(f"revisor: «{c['calibre']} {c['leido']}» no está en el boceto: no se apunta")
+                continue
+            calibre, duda = valor(("cir", n, k), c["calibre"])
+            if duda:
+                dudas.append({"campo": "calibre", "dif": n_nuevo, "circ": len(salida)})
+            firmes += not duda
+            salida.append(dict(c, calibre=calibre))
+        return salida
+
+    if cuadro["iga"]:
+        nuevo["iga"], duda = valor(("iga",), cuadro["iga"])
+        if duda:
+            dudas.append({"campo": "iga", "dif": None, "circ": None})
+        firmes += not duda
+    nuevo["sin_diferencial"] = circuitos_de(-1, -1, cuadro["sin_diferencial"])
+    for n, dif in enumerate(cuadro["diferenciales"]):
+        m = len(nuevo["diferenciales"])
+        calibre, duda_c = valor(("dif", n), dif["calibre"])
+        ma, duda_m = valor(("ma", n), dif["ma"], " mA")
+        if duda_c:
+            dudas.append({"campo": "dif_calibre", "dif": m, "circ": None})
+        if duda_m:
+            dudas.append({"campo": "ma", "dif": m, "circ": None})
+        firmes += (not duda_c) + (not duda_m)
+        nuevo["diferenciales"].append(dict(dif, calibre=calibre, ma=ma, circuitos=circuitos_de(n, m, dif["circuitos"])))
+    nuevo["dudas"] = dudas
+    return {"texto": cuadro_a_texto(nuevo), "cuadro": nuevo, "leido": cuadro_a_texto(cuadro), "datos": firmes + len(dudas), "firmes": firmes,
+            "dudas": len(dudas), "notas": notas, "detalle": detalle}
+
+
 def _datos(cuadro: dict | None) -> int:
     if not cuadro:
         return 0
@@ -606,8 +780,46 @@ def leer_foto(datos: bytes, giro: int | None = None) -> dict:
         return _leer_foto(imagen, giro)
 
 
+def _leer_con_revisor(imagen: Image.Image, giro: int | None) -> dict | None:
+    """Un lector y un revisor. Qwen 4 lee rápido y Gemini Decisions revisa cada dato
+    sobre la foto. Si el revisor deja algo sin confirmar, Qwen 4 vuelve a leer, esta
+    vez despacio, y se revisa otra vez: se queda la lectura con menos dudas.
+    None si no hay lector local o el revisor no contesta (entonces se sigue como antes)."""
+    # la hoja llega girada de cualquier manera: pase rápido de cada giro, y el revisor dice cuál se lee mejor
+    candidatos = []
+    for g in ((0, 90, 180, 270) if giro is None else (giro,)):
+        lectura = _leer_como_cuadro(leer_local_rapido, imagen, g)[0]
+        if "leer_local_rapido" in FALLOS:
+            return None                   # LM Studio no contesta
+        if not lectura:
+            continue
+        foto, notas = a_base64(imagen, g), []
+        revisada = revisar(foto, recuperar_sin_rotulo(lectura, foto, notas))
+        if revisada is None:
+            return None                   # el revisor no contesta: se sigue como antes
+        candidatos.append((revisada, notas, g, foto))
+    if not candidatos:
+        return None
+    mejor, notas, giro, foto = max(candidatos, key=lambda c: (c[0]["firmes"], -c[0]["dudas"]))
+    if mejor["dudas"]:
+        despacio = _leer_como_cuadro(leer_local, imagen, giro)[0]
+        otra_notas = []
+        otra = revisar(foto, recuperar_sin_rotulo(despacio, foto, otra_notas)) if despacio else None
+        if otra:
+            notas.append(f"el revisor no confirmaba {mejor['dudas']} dato(s): el lector local ha vuelto a leer despacio")
+            if (otra["dudas"], -otra["firmes"]) < (mejor["dudas"], -mejor["firmes"]):
+                mejor, notas = otra, notas[-1:] + otra_notas
+    return {"lectores": ["local", "revisor"], "giro": giro, "datos": mejor["datos"], "iguales": mejor["firmes"],
+            "notas": notas + mejor["notas"], "texto": mejor["texto"], "sin_servicio": False, "revisor": mejor["detalle"], "leido": mejor["leido"]}
+
+
 def _leer_foto(imagen: Image.Image, giro: int | None) -> dict:
     FALLOS.clear()
+    if config.VISION_LOCAL and not config.VISION_SEGUNDO_LECTOR and config.VISION_JUEZ and nube_activa():
+        resultado = _leer_con_revisor(imagen, giro)
+        if resultado:
+            return resultado
+        FALLOS.clear()
     nube = leer_nube_cuadro(imagen, giro or 0) if nube_activa() else None
     local = None
     if config.VISION_LOCAL:
@@ -666,6 +878,15 @@ def resumen(resultado: dict) -> str:
                 "arrancado y que haya internet. Mientras, puedes pegar la lectura en texto.")
     if not resultado["texto"]:
         return "No he podido leer la foto. Prueba con otra más nítida y derecha, o pega la lectura en texto."
+    if resultado["lectores"] == ["local", "revisor"]:
+        dudas = resultado["datos"] - resultado["iguales"]
+        frase = (f"La foto la ha leído el modelo local y un modelo de decisión ha revisado cada dato sobre la foto: "
+                 f"{resultado['iguales']} de {resultado['datos']} confirmados.")
+        if dudas > 0:
+            frase += f" {dudas} quedan como duda y te los pregunto."
+        if resultado["notas"]:
+            frase += "\n" + "\n".join(f"- {n}" for n in resultado["notas"][:8])
+        return frase
     if len(resultado["lectores"]) < 2:
         quien = "el modelo de la nube" if resultado["lectores"] == ["nube"] else "el modelo local"
         return f"La foto la ha leído solo {quien} ({resultado['datos']} datos): revísala con más cuidado."

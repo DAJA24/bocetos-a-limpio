@@ -226,6 +226,52 @@ class Abrir(unittest.TestCase):
             vision._post, vision.config.GEMINI_API_KEY = viejo, clave
 
 
+    # --- un lector y un revisor (sin segundo lector) ---
+    def _revisar(self, texto, respuestas):
+        viejo, clave = vision._post, vision.config.GEMINI_API_KEY
+        vision.config.GEMINI_API_KEY = "x"
+        try:
+            vision._post = lambda *a, **k: {"answers": respuestas}
+            return vision.revisar("", cuadro(texto))
+        finally:
+            vision._post, vision.config.GEMINI_API_KEY = viejo, clave
+
+    def test_el_revisor_pregunta_cada_dato_con_el_leido_y_sus_vecinos(self):
+        preguntas = vision.preguntas_al_revisor(cuadro("IGA: 4x25 A\nDIF 2x40 A 30 mA\n- 2x16 A Reloj"))
+        self.assertEqual(sorted(preguntas), [("cir", 0, 0), ("dif", 0), ("iga",), ("ma", 0)])
+        self.assertEqual(list(preguntas[("iga",)][0]["criteria"]), ["4x20", "4x25", "4x32", "otro"])
+        self.assertIn("no_esta", preguntas[("cir", 0, 0)][0]["criteria"])        # un circuito puede no existir
+        self.assertNotIn("no_esta", preguntas[("iga",)][0]["criteria"])
+
+    def test_el_revisor_confirma_corrige_quita_o_deja_en_duda(self):
+        texto = "IGA: 4x25 A\nDIF 2x40 A 30 mA\n- 2x16 A Reloj\n- 2x10 A Fantasma\n- 2x10 A Timbre"
+        r = self._revisar(texto, {"q0": {"choice": "4x32", "confidence": 0.99},       # IGA: corrige
+                                  "q1": {"choice": "2x40", "confidence": 0.95},       # diferencial: confirma
+                                  "q2": {"choice": "30", "confidence": 0.7},          # mA: no llega al umbral
+                                  "q3": {"choice": "2x10", "confidence": 0.97},       # contradice un circuito: duda
+                                  "q4": {"choice": "no_esta", "confidence": 0.96},    # no está en la foto
+                                  "q5": {"choice": "otro", "confidence": 0.99}})      # no se lee: duda
+        self.assertEqual(r["texto"], "IGA: 4x32 A\nDIF 2x40 A 30? mA\n- 2x16? A Reloj\n- 2x10? A Timbre")
+        self.assertEqual((r["firmes"], r["dudas"]), (2, 3))
+        self.assertTrue(any("4x32" in n for n in r["notas"]) and any("Fantasma" in n for n in r["notas"]))
+
+    def test_sin_respuesta_del_revisor_todo_es_duda_y_nada_es_firme(self):
+        r = self._revisar("DIF 2x40 A 30 mA\n- 2x16 A Reloj", {})
+        self.assertEqual((r["firmes"], r["dudas"]), (0, 3))
+
+    def test_un_magnetotermico_sin_rotulo_vuelve_al_cuadro_con_la_segunda_mirada(self):
+        viejo = vision.leer_rotulo_local
+        vision.leer_rotulo_local = lambda foto, calibre: "Puerta Garaje"
+        try:
+            notas = []
+            c = vision.recuperar_sin_rotulo(cuadro("DIF 2x25 A 30 mA\n- 2x10 A"), "", notas)
+        finally:
+            vision.leer_rotulo_local = viejo
+        self.assertEqual(c["diferenciales"][0]["circuitos"][0]["leido"], "Puerta Garaje")
+        self.assertEqual(c["no_entendidas"], [])
+        self.assertIn("mirado otra vez", notas[0])
+
+
 class Material(unittest.TestCase):
     def test_lista_material_agrupa_y_cuenta(self):
         import herramientas

@@ -322,7 +322,20 @@ La primera vez que lancé los experimentos, dos llamadas de las versiones A y B 
 | Lector local solo (Qwen 4 35B) | 36/37 | 0 | 11/11 | 0 | - |
 | Comparados, cualquier desacuerdo es duda | 34/37 | 0 | 11/11 | 0 | 3 |
 | **Comparados, en los calibres manda el local (lo que usa el agente)** | 35/37 | **0** | 11/11 | **0** | 2 |
-| **Lo anterior + el juez (Gemini Decisions) para las dudas** | 36/37 | **0** | 11/11 | **0** | 0 |
+| Lo anterior + Gemini Decisions como juez de las dudas | 36/37 | 0 | 11/11 | 0 | 0 |
+| **Un lector (Qwen 4) + Gemini Decisions revisando cada dato (lo que usa el agente)** | 33/37 | **0** | 11/11 | **0** | 3 |
+
+**Lo que usa el agente es la última fila: un solo lector y un revisor.** Qwen 4 lee la foto en local y Gemini Decisions, un modelo de decisión, revisa cada dato sobre la foto: una pregunta cerrada por dato, con el valor leído y los calibres vecinos como opciones (47 preguntas en los 4 bocetos, una llamada de menos de un segundo por foto). Con 0,9 o más de seguridad, si elige lo leído el dato es firme; si dice que ese circuito no está, se quita; si elige otro calibre, lector y revisor no coinciden y queda como duda (solo en el interruptor general, que es único, se acepta la corrección). Si quedan dudas, Qwen 4 vuelve a leer despacio y se revisa otra vez. Resultado medido en vivo: **44 de 48 datos firmes y correctos, ningún dato falso como firme y 3 dudas**, entre 9 y 100 segundos por foto.
+
+Frente a los dos lectores con juez pierde 3 datos firmes (44 en vez de 47) y deja 3 dudas en vez de 0. A cambio hay un modelo menos, no hay que emparejar dos lecturas y el lector de la nube, que no leía igual dos veces, desaparece. Es una decisión de simplicidad, no de acierto, y así está dicho.
+
+Tres cosas que salieron al medirlo:
+
+- **Preguntar «¿pone X?» con sí o no funcionaba peor** que dar opciones: 8 dudas de 44 frente a 3 de 47. Con opciones el modelo de decisión compara.
+- **Una corrección del revisor fue falsa** con 0,96 de seguridad: cambió a 2x10 el circuito «Alumbrado fijo», que es de 2x16. En ese cuadro hay cinco rótulos que empiezan por «Alumbrado» y la pregunta, que identifica el circuito por su rótulo, no distingue cuál. Por eso una contradicción entre lector y revisor ya no corrige: es duda. Esta regla está puesta después de ver el fallo en estos mismos bocetos.
+- **Sin segundo lector no había con qué elegir el giro de la hoja.** Ahora Qwen 4 hace el pase rápido de los cuatro giros y el revisor dice cuál se lee mejor. Y si un aparato sale sin rótulo, Qwen 4 mira otra vez solo ese rótulo (así salió «Puerta Garaje»).
+
+Las filas de arriba (dos lectores) se quedan como comparación: el código sigue ahí y se activa con `VISION_SEGUNDO_LECTOR=1`. Lo que sigue describe ese montaje anterior.
 
 Cómo leerlo: comparados quedan 35 de 37 calibres y las 11 sensibilidades como firmes, **ningún dato falso como firme** y 2 dudas de 48 datos, que resuelve el agente con el archivo, la regresión o preguntando. El lector de la nube, solo, cuela un calibre falso. La regla: lo que coincide es firme; en el calibre de algo que ven los dos, si no coinciden vale el del local cuando lo ve claro; la sensibilidad de un diferencial y el interruptor general necesitan a los dos; y lo que solo ve un lector es siempre duda.
 
@@ -336,8 +349,6 @@ Lo que más bajó las dudas no fue esa regla (quita 1 de 3), sino dos cosas del 
 Variación entre pasadas con las mismas fotos: el local fue estable (36 de 37 y 11 de 11 en todas); la nube acertó entre 27 y 36 calibres. En ninguna pasada un dato falso quedó como firme.
 
 Por qué no fiarse solo del local, si solo acierta 36 de 37: con un lector no hay forma de saber cuál de sus datos es el malo, y otro modelo local probado antes (Qwen 3.8) colaba un calibre falso. La segunda lectura se queda para lo que más importa (30 frente a 300 mA).
-
-**Variación probada: quitar el lector de la nube.** Qwen 4 lee y Gemini Decisions valida cada dato con una pregunta de sí o no (44 preguntas en 3 bocetos; en el más pequeño no se pudo preguntar porque el lector local no leyó el rótulo). Confirma 35, rechaza bien 1 (el interruptor general 4x25, que es 4x32) y duda de 8 datos, de los que al menos 1 estaba bien leído (el interruptor general 4x25 del segundo boceto, 0,71). Sale peor que con dos lectores (0 dudas): el modelo de decisión elige bien entre opciones, pero cuando dice que no, no sabe cuál es el valor bueno. Por eso se queda el segundo lector, que es quien le da la otra opción.
 
 Otros modelos locales probados sobre las mismas fotos, leyendo texto suelto: gemma3:4b 13/37 calibres con 10 inventados; glm-ocr 3/37; qwen3-vl:8b lee los tres cuadros pequeños y entra en bucle con el grande.
 
