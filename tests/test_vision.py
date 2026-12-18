@@ -186,5 +186,14 @@ class Material(unittest.TestCase):
         self.assertIn({"aparato": "Magnetotérmico", "calibre": "2x10 A", "ma": None, "unidades": 2}, filas)
         self.assertEqual(sum(f["unidades"] for f in filas), 8)
 
+    def test_el_cuadro_se_traduce_al_formato_del_motor_de_planos(self):
+        import plano
+        leido = cuadro(A)
+        topo = plano.a_topologia(dict(leido.get("cuadro", leido), obra="Obra 1", tipo="portal"))
+        self.assertEqual(topo["cuadro"]["iga"], {"calibre": "4x40 A"})
+        self.assertEqual(topo["cuadro"]["grupos"][0]["diferencial"], {"calibre": "2x40 A", "sensibilidad": "30 mA"})
+        self.assertEqual(topo["proyecto"]["plano"], "CUADRO PORTAL")
+        self.assertEqual(plano._rotulo("Alumbrado Piso Emergencias Garaje"), "Alumbrado Piso\nEmergencias Garaje")
+
 if __name__ == "__main__":
     unittest.main()

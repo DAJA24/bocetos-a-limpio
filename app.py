@@ -31,6 +31,7 @@ import agente
 import config
 import db
 import herramientas
+import plano
 import rag
 import vision
 
@@ -56,7 +57,8 @@ def pagina_cuadro(cuadro_id):
     cuadro = db.obtener_cuadro(cuadro_id)
     if not cuadro:
         return "Este cuadro no está en el archivo", 404
-    return render_template("cuadro.html", cuadro=cuadro, material=herramientas.lista_material(cuadro))
+    return render_template("cuadro.html", cuadro=cuadro, material=herramientas.lista_material(cuadro),
+                           hay_plano=plano.disponible())
 
 
 @app.get("/cuadro/<int:cuadro_id>/datos.json")
@@ -66,6 +68,21 @@ def datos_cuadro(cuadro_id):
     if not cuadro:
         return jsonify({"error": "Este cuadro no está en el archivo"}), 404
     return jsonify({"cuadro": cuadro, "material": herramientas.lista_material(cuadro)})
+
+
+@app.get("/cuadro/<int:cuadro_id>/plano.pdf")
+def plano_cuadro(cuadro_id):
+    # El plano de verdad: los datos revisados van al motor de planos de la oficina (sin modelo)
+    cuadro = db.obtener_cuadro(cuadro_id)
+    if not cuadro:
+        return "Este cuadro no está en el archivo", 404
+    try:
+        pdf = plano.generar_pdf(cuadro)
+    except RuntimeError as error:
+        log.warning("plano del cuadro %s: %s", cuadro_id, error)
+        return str(error), 503
+    return Response(pdf, mimetype="application/pdf",
+                    headers={"Content-Disposition": f"inline; filename=plano_cuadro_{cuadro_id}.pdf"})
 
 
 @app.get("/cuadro/<int:cuadro_id>/material.csv")

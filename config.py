@@ -82,3 +82,6 @@ GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")                # solo en .env, 
 FOTOS_PRUEBA = os.getenv("FOTOS_PRUEBA", "")                    # carpeta con bocetos reales y su plano (no se sube)
 
 PORT = int(os.getenv("PORT", "8000"))
+
+# El motor de planos de la oficina (otro proyecto). Si no está, la app no ofrece el plano.
+PLANOS_DIR = os.path.expanduser(os.getenv("PLANOS_DIR", "~/proyectos/planos"))
