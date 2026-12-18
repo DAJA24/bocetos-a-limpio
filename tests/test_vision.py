@@ -97,7 +97,36 @@ class Comparar(unittest.TestCase):
         b = "IGA: 4x40 A\nDIF 2x40 A 30 mA\n- 2x10 A Alumbrado escalera\nDIF 2x25 A 30 mA\n- 2x16 A Enchufes\nDIF 4x25 A 300 mA\n- 4x16 A Grupo presión"
         texto, r = vision.comparar(cuadro(A), cuadro(b), manda_a=True)
         self.assertEqual(texto, A)
-        self.assertTrue(any("diferenciales distintos" in n for n in r["notas"]))
+        self.assertTrue(any("diferencial distinto" in n for n in r["notas"]))
+
+    def test_lo_que_solo_ve_el_local_tambien_es_duda(self):
+        texto, _ = vision.comparar(cuadro(A), cuadro(A.replace("- 2x16 A Enchufes\n", "")), manda_a=True)
+        self.assertIn("- 2x16? A Enchufes", texto)
+
+    def test_circuito_movido_a_un_diferencial_de_otra_sensibilidad_es_duda(self):
+        # el local cuelga Enchufes del de 30 mA; la nube, del de 300 mA
+        b = "IGA: 4x40 A\nDIF 2x40 A 30 mA\n- 2x10 A Alumbrado escalera\nDIF 4x25 A 300 mA\n- 2x16 A Enchufes\n- 4x16 A Grupo presión"
+        texto, r = vision.comparar(cuadro(A), cuadro(b), manda_a=True)
+        self.assertIn("DIF 2x40 A 30? mA", texto)
+        self.assertEqual(texto.count("Enchufes"), 1)
+
+    def test_dos_diferenciales_sin_circuitos_en_comun_no_son_el_mismo(self):
+        a = "IGA: 4x40 A\nDIF 2x40 A 30 mA\n- 2x10 A Alumbrado escalera"
+        b = "IGA: 4x40 A\nDIF 2x40 A 30 mA\n- 2x16 A Bomba de achique"
+        texto, _ = vision.comparar(cuadro(a), cuadro(b), manda_a=True)
+        self.assertEqual(texto.count("DIF 2x40? A 30? mA"), 2)
+
+    def test_la_duda_del_local_no_se_pierde_si_la_nube_no_ve_el_diferencial(self):
+        texto, _ = vision.comparar(cuadro("IGA: 4x40 A\nDIF 2x40 A 30 mA\n- 2x16? A Bomba"),
+                                   cuadro("IGA: 4x40 A"), manda_a=True)
+        self.assertIn("- 2x16? A Bomba", texto)
+        self.assertIn("DIF 2x40? A 30? mA", texto)
+
+    def test_circuitos_repetidos_no_se_pierden(self):
+        a = "IGA: 4x40 A\nDIF 2x40 A 30 mA\n- 2x10 A Reserva\n- 2x16 A Enchufes"
+        b = "IGA: 4x40 A\nDIF 2x40 A 30 mA\n- 2x10 A Reserva\n- 2x16 A Enchufes\n- 2x10 A Reserva"
+        texto, _ = vision.comparar(cuadro(a), cuadro(b), manda_a=True)
+        self.assertEqual(texto.count("Reserva"), 2)
 
     def test_iga_que_solo_ve_uno(self):
         texto, _ = vision.comparar(cuadro(A), cuadro(A.replace("IGA: 4x40 A\n", "")))

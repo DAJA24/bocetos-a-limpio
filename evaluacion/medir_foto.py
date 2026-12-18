@@ -71,6 +71,7 @@ def medir():
     for n, (foto, pdf) in enumerate(parejas.items(), 1):
         with open(os.path.join(config.FOTOS_PRUEBA, foto), "rb") as f:
             imagen = vision.abrir(f.read())
+        vision.FALLOS.clear()
         real_cal, real_ma = verdad(os.path.join(config.FOTOS_PRUEBA, pdf))
         t0 = time.time()
         nube, _ = vision._leer_como_cuadro(vision.leer_nube, imagen, 0)

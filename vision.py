@@ -248,73 +248,106 @@ def _emparejar(circuitos_a: list, circuitos_b: list) -> list:
     return parejas + [(None, circuitos_b[j]) for j in libres]
 
 
-def _en_comun(da: dict, db: dict) -> float:
-    """Cuánto se parecen dos diferenciales: los circuitos que comparten y, de desempate, sus valores."""
-    rotulos = sum(1 for x, y in _emparejar(da["circuitos"], db["circuitos"]) if x and y
-                  and parecido(x["leido"], y["leido"]) >= 0.6)
-    return rotulos + 0.3 * (da["calibre"] == db["calibre"]) + 0.3 * (da["ma"] == db["ma"])
+def _comunes(da: dict, db: dict) -> int:
+    """Circuitos que dos diferenciales comparten (mismo rótulo, o casi)."""
+    return sum(1 for x, y in _emparejar(da["circuitos"], db["circuitos"]) if x and y)
 
 
 def _emparejar_diferenciales(difs_a: list, difs_b: list) -> list:
-    """Cada lector agrupa los circuitos a su manera y no siempre en el mismo orden:
-    los diferenciales se emparejan por los circuitos que tienen debajo, no por su posición."""
-    libres, parejas = list(range(len(difs_b))), []
-    for da in difs_a:
-        mejor = max(libres, key=lambda j: _en_comun(da, difs_b[j]), default=None)
-        if mejor is not None and _en_comun(da, difs_b[mejor]) > 0:
-            libres.remove(mejor)
-            parejas.append((da, difs_b[mejor]))
-        else:
-            parejas.append((da, None))
-    return parejas + [(None, difs_b[j]) for j in libres]
+    """Parejas (ia, ib) de posiciones; None donde un lector no tiene ese diferencial.
+    Cada lector agrupa los circuitos a su manera y no siempre en el mismo orden: dos
+    diferenciales son el mismo si comparten al menos un circuito (o si los dos están
+    vacíos y tienen el mismo calibre). Que coincidan en «30 mA» no basta. Se reparten
+    empezando por las parejas que más comparten, no por orden de aparición."""
+    candidatas = []
+    for i, da in enumerate(difs_a):
+        for j, db in enumerate(difs_b):
+            comunes = _comunes(da, db)
+            vacios = not da["circuitos"] and not db["circuitos"] and da["calibre"] == db["calibre"]
+            if comunes or vacios:
+                puntos = comunes + 0.3 * (da["calibre"] == db["calibre"]) + 0.3 * (da["ma"] == db["ma"])
+                candidatas.append((puntos, -abs(i - j), i, j))
+    pareja, usados_b = {}, set()
+    for _, _, i, j in sorted(candidatas, reverse=True):
+        if i not in pareja and j not in usados_b:
+            pareja[i] = j
+            usados_b.add(j)
+    return ([(i, pareja.get(i)) for i in range(len(difs_a))]
+            + [(None, j) for j in range(len(difs_b)) if j not in usados_b])
 
 
 def _circuitos(grupo_a: list, grupo_b: list, donde: str, notas: list, cuenta: dict,
                dudas_a: set = frozenset(), dudas_b: set = frozenset(), manda_a: bool = False,
-               todos_a: tuple = ()) -> list:
-    """dudas_a / dudas_b: posiciones (dentro de su grupo) de los circuitos cuyo calibre marcó con "?" cada lector."""
+               movidos: dict | None = None, saltar: set = frozenset()) -> list:
+    """dudas_a / dudas_b: posiciones (dentro de su grupo) de los circuitos cuyo calibre marcó con "?" cada lector.
+    movidos: circuitos de a que b también ve, pero colgados de otro diferencial ({id(a): circuito de b}).
+    saltar: los de b que ya se han contado así (para no repetirlos)."""
+    movidos = movidos or {}
     lineas = []
-    for a, b in _emparejar(grupo_a, grupo_b):
-        uno = a or b
+    for a, b in _emparejar(grupo_a, [x for x in grupo_b if id(x) not in saltar]):
         cuenta["datos"] += 1
         duda_de_a = a is not None and any(x is a for k, x in enumerate(grupo_a) if k in dudas_a)
-        if a is None and any(parecido(b["leido"], otro) >= 0.8 for otro in todos_a):
-            # el otro lector ya tiene ese circuito, colgado de otro diferencial: no se repite
-            notas.append(f"«{b['leido']}»: los lectores lo cuelgan de diferenciales distintos")
-            cuenta["datos"] -= 1
-            continue
+        duda_de_b = b is not None and any(x is b for k, x in enumerate(grupo_b) if k in dudas_b)
+        if a is not None and b is None and id(a) in movidos:
+            b = movidos[id(a)]
+            notas.insert(0, f"«{a['leido']}»: los dos lo ven, pero cada uno lo cuelga de un diferencial distinto")
         if a is None or b is None:
-            if manda_a and a is not None and not duda_de_a:   # lo ve el lector de referencia y lo ve claro
-                notas.append(f"«{a['leido']}» ({donde}): solo lo ve el lector de referencia; lo dejo")
-                cuenta["iguales"] += 1
-                lineas.append(f"- {a['calibre']} {a['leido']}")
-                continue
+            # un circuito que solo ve un lector nunca es firme, sea cual sea: puede ser inventado
+            uno = a or b
             notas.append(f"«{uno['leido']}» ({donde}): solo lo ve uno de los dos")
-            lineas.append(f"- {uno['calibre'].replace(' A', '? A')} {uno['leido']}")
+            lineas.append(f"- {uno['calibre'].replace('? A', ' A').replace(' A', '? A')} {uno['leido']}")
             continue
-        los_dos = duda_de_a and any(x is b for k, x in enumerate(grupo_b) if k in dudas_b)
-        calibre, dudoso = _valor(a["calibre"], b["calibre"], notas, f"calibre de «{a['leido']}»", los_dos,
-                                 manda_a and not duda_de_a)
-        cuenta["iguales"] += not dudoso
+        igual = a["calibre"] == b["calibre"]
+        calibre, dudoso = _valor(a["calibre"], b["calibre"], notas, f"calibre de «{a['leido']}»",
+                                 duda_de_a and duda_de_b, manda_a and not duda_de_a)
+        if not dudoso:
+            cuenta["iguales" if igual else "local"] += 1
         if parecido(a["leido"], b["leido"]) < 0.8:
             notas.append(f"rótulo: uno lee «{a['leido']}» y el otro «{b['leido']}»")
         lineas.append(f"- {calibre.replace(' A', '? A') if dudoso else calibre} {a['leido']}")
     return lineas
 
 
+def _todos(cuadro: dict) -> list:
+    """Todos los circuitos de un cuadro, con la sensibilidad del diferencial del que cuelgan."""
+    return [(c, None) for c in cuadro["sin_diferencial"]] + \
+           [(c, d["ma"]) for d in cuadro["diferenciales"] for c in d["circuitos"]]
+
+
 def comparar(a: dict | None, b: dict | None, manda_a: bool = False) -> tuple[str, dict]:
     """Junta dos lecturas (ya como cuadros de agente.leer_boceto) en un texto.
-    Lo que no coincide lleva "?". Devuelve (texto, {datos, iguales, notas}).
+    Lo que no coincide lleva "?". Devuelve (texto, {datos, iguales, local, notas}):
+    iguales = datos en los que coinciden; local = desacuerdos resueltos a favor de a.
 
-    manda_a: en los CALIBRES (circuitos y diferenciales) vale lo que lee a cuando
-    lo ve claro, aunque b lea otra cosa. Lo delicado no cambia: la sensibilidad
-    de un diferencial (30 o 300 mA es la diferencia entre proteger o no a una
-    persona) y el interruptor general siguen necesitando que coincidan los dos."""
-    notas, cuenta, lineas = [], {"datos": 0, "iguales": 0}, []
+    manda_a: en los CALIBRES de un circuito o diferencial que ven los dos, vale lo
+    que lee a cuando lo ve claro, aunque b lea otra cosa. Lo delicado no cambia: la
+    sensibilidad de un diferencial (30 o 300 mA es la diferencia entre proteger o no
+    a una persona) y el interruptor general siguen necesitando que coincidan los dos,
+    y lo que solo ve un lector es siempre duda."""
+    notas, cuenta, lineas = [], {"datos": 0, "iguales": 0, "local": 0}, []
     if a is None or b is None:
         raise ValueError("comparar necesita las dos lecturas")
     dudas_a, dudas_b = _dudas(a), _dudas(b)
-    todos_a = tuple(c["leido"] for c in a["sin_diferencial"] + [c for d in a["diferenciales"] for c in d["circuitos"]])
+    parejas = _emparejar_diferenciales(a["diferenciales"], b["diferenciales"])
+
+    # Circuitos que ven los dos pero bajo diferenciales distintos: se casan uno a uno
+    # (solo entre los que se han quedado sin pareja en su grupo) para no repetirlos ni perderlos.
+    grupos = [(a["sin_diferencial"], b["sin_diferencial"])] + \
+             [(a["diferenciales"][i]["circuitos"], b["diferenciales"][j]["circuitos"])
+              for i, j in parejas if i is not None and j is not None]
+    casados = {id(x) for ga, gb in grupos for par in _emparejar(ga, gb) if par[0] and par[1] for x in par}
+    sueltos_a = [c for c, _ in _todos(a) if id(c) not in casados]
+    ma_en_b = {id(c): ma for c, ma in _todos(b)}
+    movidos, saltar = {}, set()
+    for cb, _ in _todos(b):
+        if id(cb) in casados or not _clave(cb["leido"]):
+            continue
+        mejor = max(sueltos_a, key=lambda ca: parecido(ca["leido"], cb["leido"]), default=None)
+        if mejor is not None and parecido(mejor["leido"], cb["leido"]) >= 0.8:
+            sueltos_a.remove(mejor)
+            movidos[id(mejor)] = cb
+            saltar.add(id(cb))
+
     if a.get("tipo") or b.get("tipo"):
         lineas.append(f"Cuadro: {a.get('tipo') or b.get('tipo')}")
     if a["iga"] or b["iga"]:
@@ -327,32 +360,48 @@ def comparar(a: dict | None, b: dict | None, manda_a: bool = False) -> tuple[str
             notas.append("interruptor general: solo lo ve uno de los dos")
         cuenta["iguales"] += not dudoso
         lineas.append(f"IGA: {iga.replace(' A', '? A') if dudoso else iga}")
+
+    def dudas_de(dudas, n):          # posiciones con "?" en el calibre, dentro del diferencial n (-1: sin diferencial)
+        return {k for campo, d, k in dudas if campo == "calibre" and d == n}
+
     lineas += _circuitos(a["sin_diferencial"], b["sin_diferencial"], "sin diferencial", notas, cuenta,
-                         manda_a=manda_a, todos_a=todos_a)
-    for n, (da, db) in enumerate(_emparejar_diferenciales(a["diferenciales"], b["diferenciales"])):
-        uno = da or db
-        cuenta["datos"] += 2
+                         dudas_de(dudas_a, -1), dudas_de(dudas_b, -1), manda_a, movidos, saltar)
+    for n, (ia, ib) in enumerate(parejas):
+        da = a["diferenciales"][ia] if ia is not None else None
+        db = b["diferenciales"][ib] if ib is not None else None
+        donde = f"diferencial {n + 1}"
         if da is None or db is None:
-            suyos = _circuitos(da["circuitos"] if da else [], db["circuitos"] if db else [],
-                               f"diferencial {n + 1}", notas, cuenta, manda_a=manda_a, todos_a=todos_a)
+            uno = da or db
+            suyos = _circuitos(da["circuitos"] if da else [], db["circuitos"] if db else [], donde, notas, cuenta,
+                               dudas_de(dudas_a, ia), dudas_de(dudas_b, ib), manda_a, movidos, saltar)
             if da is None and db["circuitos"] and not suyos:
-                cuenta["datos"] -= 2          # todos sus circuitos ya están en otro diferencial: es otra forma de agrupar
-                continue
-            notas.append(f"diferencial {n + 1}: solo lo ve uno de los dos")
+                notas.insert(0, f"un lector separa en otro diferencial ({db['calibre']} {db['ma']} mA) "
+                                "circuitos que el otro cuelga juntos")
+                continue                      # sus circuitos ya están contados en otro sitio
+            cuenta["datos"] += 2
+            notas.append(f"{donde}: solo lo ve uno de los dos")
             lineas.append(f"DIF {uno['calibre'].replace(' A', '? A')} {uno['ma']}? mA")
             lineas += suyos
             continue
-        ia, ib = a["diferenciales"].index(da), b["diferenciales"].index(db)
-        calibre, duda_c = _valor(da["calibre"], db["calibre"], notas, f"calibre del diferencial {n + 1}",
+        cuenta["datos"] += 2
+        igual_c = da["calibre"] == db["calibre"]
+        calibre, duda_c = _valor(da["calibre"], db["calibre"], notas, f"calibre del {donde}",
                                  ("dif_calibre", ia, None) in dudas_a and ("dif_calibre", ib, None) in dudas_b,
                                  manda_a and ("dif_calibre", ia, None) not in dudas_a)
-        ma, duda_m = _valor(da["ma"], db["ma"], notas, f"sensibilidad del diferencial {n + 1} (mA)",
+        ma, duda_m = _valor(da["ma"], db["ma"], notas, f"sensibilidad del {donde} (mA)",
                             ("ma", ia, None) in dudas_a and ("ma", ib, None) in dudas_b)
-        cuenta["iguales"] += (not duda_c) + (not duda_m)
+        # si un circuito de aquí cuelga, según el otro lector, de un diferencial de otra sensibilidad, es duda
+        if not duda_m and any(id(c) in movidos and ma_en_b.get(id(movidos[id(c)])) != da["ma"]
+                              for c in da["circuitos"]):
+            duda_m = True
+            notas.insert(0, f"sensibilidad del {donde} (mA): hay circuitos que el otro lector "
+                            "cuelga de un diferencial con otra sensibilidad")
+        if not duda_c:
+            cuenta["iguales" if igual_c else "local"] += 1
+        cuenta["iguales"] += not duda_m
         lineas.append(f"DIF {calibre.replace(' A', '? A') if duda_c else calibre} {ma}{'?' if duda_m else ''} mA")
-        lineas += _circuitos(da["circuitos"], db["circuitos"], f"diferencial {n + 1}", notas, cuenta,
-                             {k for campo, d, k in dudas_a if campo == "calibre" and d == ia},
-                             {k for campo, d, k in dudas_b if campo == "calibre" and d == ib}, manda_a, todos_a)
+        lineas += _circuitos(da["circuitos"], db["circuitos"], donde, notas, cuenta,
+                             dudas_de(dudas_a, ia), dudas_de(dudas_b, ib), manda_a, movidos, saltar)
     return "\n".join(lineas), {**cuenta, "notas": notas}
 
 
@@ -366,6 +415,7 @@ def _datos(cuadro: dict | None) -> int:
             + sum(1 + len(d["circuitos"]) for d in cuadro["diferenciales"]))
 
 
+UNA_FOTO_A_LA_VEZ = threading.Lock()
 FALLOS: list = []       # lectores que no han contestado en la última foto (para decirlo bien)
 
 
@@ -378,7 +428,10 @@ def _leer_como_cuadro(lector, imagen, giro):
         log.warning("lector %s no disponible: %s %s", lector.__name__, type(error).__name__, getattr(error, "code", ""))
         FALLOS.append(lector.__name__)
         return None, ""
-    return agente.leer_boceto(texto), texto
+    cuadro = agente.leer_boceto(texto)
+    if not _datos(cuadro):            # contestó, pero sin ningún dato del cuadro: es como no haber leído
+        return None, ""
+    return cuadro, texto
 
 
 def _coinciden(a: dict | None, b: dict | None) -> int:
@@ -418,6 +471,11 @@ def leer_foto(datos: bytes, giro: int | None = None) -> dict:
     """De la foto al texto que entiende el agente.
     Devuelve {texto, lectores, giro, datos, iguales, notas}; texto vacío si nadie lee nada."""
     imagen = abrir(datos)
+    with UNA_FOTO_A_LA_VEZ:           # FALLOS es del módulo: dos fotos a la vez se pisarían
+        return _leer_foto(imagen, giro)
+
+
+def _leer_foto(imagen: Image.Image, giro: int | None) -> dict:
     FALLOS.clear()
     nube = _leer_como_cuadro(leer_nube, imagen, giro or 0)[0] if nube_activa() else None
     local = None
@@ -426,7 +484,7 @@ def leer_foto(datos: bytes, giro: int | None = None) -> dict:
             giro, rapido = elegir_giro(imagen, nube)   # el pase rápido de ese giro ya está hecho
         else:
             rapido = _leer_como_cuadro(leer_local_rapido, imagen, giro)[0]
-        if "leer_local_rapido" in FALLOS:
+        if rapido is None and "leer_local_rapido" in FALLOS:
             local = None
         elif nube and rapido and not comparar(nube, rapido)[1]["notas"]:
             local = rapido                # ya coinciden en todo: no hace falta mirarlo más despacio
@@ -458,7 +516,8 @@ def cuadro_a_texto(cuadro: dict) -> str:
     lineas = [f"Cuadro: {cuadro['tipo']}"] if cuadro.get("tipo") else []
     if cuadro["iga"]:
         lineas.append(f"IGA: {cal(cuadro['iga'], ('iga', None, None) in dudas)}")
-    lineas += [f"- {c['calibre']} {c['leido']}" for c in cuadro["sin_diferencial"]]
+    lineas += [f"- {cal(c['calibre'], ('calibre', -1, k) in dudas)} {c['leido']}"
+               for k, c in enumerate(cuadro["sin_diferencial"])]
     for n, dif in enumerate(cuadro["diferenciales"]):
         lineas.append(f"DIF {cal(dif['calibre'], ('dif_calibre', n, None) in dudas)} "
                       f"{dif['ma']}{'?' if ('ma', n, None) in dudas else ''} mA")
@@ -477,10 +536,16 @@ def resumen(resultado: dict) -> str:
     if len(resultado["lectores"]) < 2:
         quien = "el modelo de la nube" if resultado["lectores"] == ["nube"] else "el modelo local"
         return f"La foto la ha leído solo {quien} ({resultado['datos']} datos): revísala con más cuidado."
+    local = resultado.get("local", 0)
+    dudas = resultado["datos"] - resultado["iguales"] - local
     frase = (f"La foto la han leído dos modelos por separado: coinciden en {resultado['iguales']} "
              f"de {resultado['datos']} datos.")
+    if local:
+        frase += f" En {local} calibres no coinciden y me quedo con el modelo local."
+    if dudas:
+        frase += f" {dudas} quedan como duda y te los pregunto."
     if resultado["notas"]:
-        frase += " Donde no coinciden lo trato como duda:\n" + "\n".join(f"- {n}" for n in resultado["notas"][:8])
+        frase += "\n" + "\n".join(f"- {n}" for n in resultado["notas"][:8])
         if len(resultado["notas"]) > 8:
             frase += f"\n- … y {len(resultado['notas']) - 8} más"
     return frase
