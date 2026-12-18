@@ -176,6 +176,18 @@ class Abrir(unittest.TestCase):
             vision.abrir(b"esto no es una foto")
 
 
+    def test_circuito_sin_rotulo_toma_el_del_otro_lector(self):
+        uno = cuadro("DIF 2x25 A 30 mA\n- 2x10 A")
+        otro = cuadro("DIF 2x25 A 30 mA\n- 2x10 A Puerta Garaje")
+        texto, r = vision.comparar(uno, otro)
+        self.assertEqual(texto, "DIF 2x25 A 30 mA\n- 2x10 A Puerta Garaje")
+        self.assertEqual(r["notas"], ["rótulo «Puerta Garaje»: solo lo lee uno de los dos"])
+
+    def test_sin_rotulo_y_dos_diferenciales_iguales_no_se_adivina(self):
+        uno = cuadro("DIF 2x25 A 30 mA\n- 2x10 A")
+        otro = cuadro("DIF 2x25 A 30 mA\n- 2x10 A Puerta\nDIF 2x25 A 30 mA\n- 2x10 A Reloj")
+        self.assertIn("?", vision.comparar(uno, otro)[0])
+
 
 class Material(unittest.TestCase):
     def test_lista_material_agrupa_y_cuenta(self):

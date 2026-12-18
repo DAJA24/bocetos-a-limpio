@@ -21,6 +21,7 @@
  y se dice. La foto solo sale del ordenador si VISION_NUBE está activada.
 =============================================================================
 """
+import copy
 import base64
 import difflib
 import http.client
@@ -308,6 +309,31 @@ def _circuitos(grupo_a: list, grupo_b: list, donde: str, notas: list, cuenta: di
     return lineas
 
 
+def _prestar_rotulos(a: dict, b: dict, notas: list) -> dict:
+    """Un lector a veces lee bien el aparato pero no su rótulo («- 2x10 A» a secas).
+    Esa línea no se entiende como circuito, su diferencial se queda vacío y saldría
+    repetido. Si en el otro lector hay UN solo sitio donde encaja (un diferencial
+    igual, con un circuito de ese calibre que a este le falta), el circuito toma ese
+    rótulo; se avisa, porque el rótulo solo lo ha leído uno. Devuelve una copia de a."""
+    a = copy.deepcopy(a)
+    for linea in list(a.get("no_entendidas", [])):
+        suelto = re.fullmatch(r"-\s*(\d+x\d+)\s*A\s*", linea)
+        if not suelto:
+            continue
+        calibre = suelto.group(1) + " A"
+        sitios = [(da, c) for da in a["diferenciales"] for db in b["diferenciales"]
+                  if (db["calibre"], db["ma"]) == (da["calibre"], da["ma"]) and len(db["circuitos"]) > len(da["circuitos"])
+                  for c in db["circuitos"]
+                  if c["calibre"] == calibre and not any(parecido(c["leido"], x["leido"]) >= 0.8 for x in da["circuitos"])]
+        if len(sitios) != 1:
+            continue                               # ninguno o varios: no se adivina
+        da, c = sitios[0]
+        da["circuitos"].append({**c, "calibre": calibre})
+        a["no_entendidas"].remove(linea)
+        notas.append(f"rótulo «{c['leido']}»: solo lo lee uno de los dos")
+    return a
+
+
 def _todos(cuadro: dict) -> list:
     """Todos los circuitos de un cuadro, con la sensibilidad del diferencial del que cuelgan."""
     return [(c, None) for c in cuadro["sin_diferencial"]] + \
@@ -328,6 +354,8 @@ def comparar(a: dict | None, b: dict | None, manda_a: bool = False) -> tuple[str
     if a is None or b is None:
         raise ValueError("comparar necesita las dos lecturas")
     dudas_a, dudas_b = _dudas(a), _dudas(b)
+    a = _prestar_rotulos(a, b, notas)
+    b = _prestar_rotulos(b, a, notas)
     parejas = _emparejar_diferenciales(a["diferenciales"], b["diferenciales"])
 
     # Circuitos que ven los dos pero bajo diferenciales distintos: se casan uno a uno

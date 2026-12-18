@@ -27,5 +27,5 @@ En «comparados» solo cuentan los datos firmes (sin `?`); lo dudoso lo pregunta
 |---|---|---|---|---|---|
 | nube | 36/37 | 1 | 11/11 | 0 | - |
 | local | 36/37 | 0 | 11/11 | 0 | - |
-| estrictos | 32/37 | 0 | 10/11 | 0 | 9 |
-| comparados | 33/37 | 0 | 10/11 | 0 | 8 |
+| estrictos | 34/37 | 0 | 11/11 | 0 | 3 |
+| comparados | 35/37 | 0 | 11/11 | 0 | 2 |

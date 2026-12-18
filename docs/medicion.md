@@ -320,14 +320,15 @@ La primera vez que lancé los experimentos, dos llamadas de las versiones A y B 
 |---|---|---|---|---|---|
 | Lector de la nube solo (Gemini Flash Lite) | 36/37 | 1 | 11/11 | 0 | - |
 | Lector local solo (Qwen 4 35B) | 36/37 | 0 | 11/11 | 0 | - |
-| Comparados, cualquier desacuerdo es duda | 32/37 | 0 | 10/11 | 0 | 9 |
-| **Comparados, en los calibres manda el local (lo que usa el agente)** | 33/37 | **0** | 10/11 | **0** | 8 |
+| Comparados, cualquier desacuerdo es duda | 34/37 | 0 | 11/11 | 0 | 3 |
+| **Comparados, en los calibres manda el local (lo que usa el agente)** | 35/37 | **0** | 11/11 | **0** | 2 |
 
-Cómo leerlo: comparados quedan 33 de 37 calibres y 10 de 11 sensibilidades como firmes, **ningún dato falso como firme** y 8 dudas de 48 datos, que resuelve el agente con el archivo, la regresión o preguntando. El lector de la nube, solo, cuela un calibre falso. La regla: lo que coincide es firme; en el calibre de algo que ven los dos, si no coinciden vale el del local cuando lo ve claro; la sensibilidad de un diferencial y el interruptor general necesitan a los dos; y lo que solo ve un lector es siempre duda.
+Cómo leerlo: comparados quedan 35 de 37 calibres y las 11 sensibilidades como firmes, **ningún dato falso como firme** y 2 dudas de 48 datos, que resuelve el agente con el archivo, la regresión o preguntando. El lector de la nube, solo, cuela un calibre falso. La regla: lo que coincide es firme; en el calibre de algo que ven los dos, si no coinciden vale el del local cuando lo ve claro; la sensibilidad de un diferencial y el interruptor general necesitan a los dos; y lo que solo ve un lector es siempre duda.
 
-Lo que más bajó las dudas no fue esa regla (quita 1 de 9), sino dos cosas del código:
+Lo que más bajó las dudas no fue esa regla (quita 1 de 3), sino dos cosas del código:
 
 - **Emparejar bien.** Cada lector agrupa los circuitos bajo los diferenciales a su manera, y al principio eso contaba como desacuerdo (25 dudas). Ahora dos diferenciales son el mismo solo si comparten circuitos, y un circuito que los dos ven bajo diferenciales distintos se casa una vez; si esos diferenciales tienen distinta sensibilidad, queda como duda.
+- **Un aparato leído sin su rótulo.** En el boceto más pequeño el lector local leyó el magnetotérmico pero no su rótulo; sin rótulo no había con qué emparejarlo y el diferencial salía repetido, todo en duda (6 de las 8 dudas que quedaban). Ahora, si en el otro lector hay un único sitio donde encaja, toma ese rótulo y se avisa. Esta última cifra está recalculada con las mismas lecturas guardadas, sin volver a leer las fotos.
 - **Pedir otra lectura a la nube cuando sale sin estructura.** El lector de la nube no lee igual dos veces: a veces escribe los diferenciales como si fueran circuitos. Sin tratarlo, una pasada dejó 31 dudas (ninguna falsa: la comparación lo paró). Ahora el código lo detecta (circuitos sin rótulo) y pide otra lectura, hasta tres.
 
 Variación entre pasadas con las mismas fotos: el local fue estable (36 de 37 y 11 de 11 en todas); la nube acertó entre 27 y 36 calibres. En ninguna pasada un dato falso quedó como firme.
