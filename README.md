@@ -37,7 +37,7 @@ flowchart LR
 8. **Guardar**: sin errores, el cuadro va a SQLite y a Qdrant.
 9. **Datos**: la ficha de cada cuadro da su lista de material (CSV) y sus datos (JSON), para el presupuesto, el pedido o el programa de planos.
    La foto la lee Qwen 4 en local y cada dato lo revisa un modelo de decisión, Gemini Decisions, mirando la foto (`vision.revisar`).
-10. **Plano**: si el motor de planos de la oficina está en el ordenador (`PLANOS_DIR`), la ficha enseña el unifilar dibujado con esos datos. Lo dibuja ese motor, sin modelo; aquí solo se le pasan los datos (`plano.py`).
+10. **Plano**: si el motor de planos de la oficina está en el ordenador (`PLANOS_DIR`), la ficha enseña el unifilar dibujado con esos datos. Lo dibuja ese motor, sin modelo; aquí solo se le pasan los datos (`plano.py`). El plano se ve también en el chat en cuanto el cuadro está revisado, sin esperar a guardarlo. El cajetín sale neutro: sin la empresa, el logotipo ni la firma de la oficina (`PLANO_CAJETIN_ORIGINAL=1` los deja).
 
 ## Montarlo desde cero
 

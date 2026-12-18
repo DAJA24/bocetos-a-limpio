@@ -294,6 +294,22 @@ class Abrir(unittest.TestCase):
 
 
 class Material(unittest.TestCase):
+    def test_el_plano_sale_sin_la_empresa_el_logotipo_ni_la_firma_de_la_oficina(self):
+        import plano
+        if not plano.disponible():
+            self.skipTest("el motor de planos no está en este ordenador")
+        import fitz
+        c = cuadro(A)
+        for d in c["diferenciales"]:
+            for x in d["circuitos"]:
+                x["rotulo"] = x["leido"]
+        pagina = fitz.open(stream=plano.generar_pdf(dict(c, obra="Obra de prueba", tipo="comunes")), filetype="pdf")[0]
+        abajo = " ".join(p[4] for p in pagina.get_text("words") if p[1] > pagina.rect.height * 0.75)
+        self.assertEqual(pagina.get_images(), [])                      # ni logotipo ni firma
+        self.assertIn(plano.config.PLANO_EMPRESA, abajo)
+        self.assertNotIn("COLEGIADO", abajo.upper())
+        self.assertIn("Obra de prueba", abajo)                         # lo demás del cajetín sigue
+
     def test_lista_material_agrupa_y_cuenta(self):
         import herramientas
         filas = herramientas.lista_material(cuadro(A + "\nDIF 2x40 A 30 mA\n- 2x10 A Reloj"))

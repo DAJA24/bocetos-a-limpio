@@ -75,4 +75,41 @@ def generar_pdf(cuadro: dict) -> bytes:
             raise RuntimeError("El motor de planos no ha podido dibujar este cuadro: "
                                + (resultado.stderr.strip().splitlines() or ["sin detalle"])[-1])
         with open(salida, "rb") as f:
-            return f.read()
+            pdf = f.read()
+    return pdf if config.PLANO_CAJETIN_ORIGINAL else cajetin_neutro(pdf)
+
+
+def cajetin_neutro(pdf: bytes) -> bytes:
+    """El motor dibuja el cajetín de la oficina tal cual (empresa, logotipo, firma y
+    nombre del técnico). Fuera de la oficina eso no se enseña: se borran por su sitio
+    en el cajetín (no por lo que ponga) y la empresa pasa a ser un texto neutro."""
+    import fitz
+    doc = fitz.open(stream=pdf, filetype="pdf")
+    for pagina in doc:
+        alto = pagina.rect.height
+        palabras = [p for p in pagina.get_text("words") if p[1] > alto * 0.75]
+
+        def etiqueta(texto):
+            return next((p for p in palabras if p[4].upper().startswith(texto)), None)
+
+        empresa, emplazamiento, tecnico = etiqueta("EMPRESA"), etiqueta("EMPLAZAMIENTO"), etiqueta("INGENIERO")
+        fuera, valor = [], []
+        if empresa and emplazamiento:      # el valor de la empresa: lo que hay entre las dos etiquetas
+            valor = [p for p in palabras if empresa[1] + 1 < p[1] < emplazamiento[1] - 1 and p is not empresa]
+            fuera += valor + [empresa]     # la etiqueta se pisa con el nombre: se quita y se vuelve a escribir
+        if tecnico:                        # el rótulo, el nombre y el número de colegiado: esa celda entera
+            fuera += [p for p in palabras if p[1] >= tecnico[1] - 1 and p[0] >= tecnico[0] - 12]
+        for p in fuera:
+            pagina.add_redact_annot(fitz.Rect(p[:4]), fill=False)      # sin pintar encima: solo se quita el texto
+        for imagen in pagina.get_images(full=True):          # logotipo y firma
+            for rect in pagina.get_image_rects(imagen[0]):
+                if rect.y0 > alto * 0.75:
+                    pagina.add_redact_annot(rect, fill=False)
+        pagina.apply_redactions(images=fitz.PDF_REDACT_IMAGE_REMOVE, graphics=fitz.PDF_REDACT_LINE_ART_NONE)
+        if empresa and emplazamiento:
+            pagina.insert_text((empresa[0], empresa[3] - (empresa[3] - empresa[1]) * 0.22), "EMPRESA:",
+                               fontsize=(empresa[3] - empresa[1]) * 0.86, fontname="helv")
+        if valor:                          # el texto neutro, donde estaba el nombre
+            x, y0, y1 = min(p[0] for p in valor), min(p[1] for p in valor), max(p[3] for p in valor)
+            pagina.insert_text((x, y1 - (y1 - y0) * 0.22), config.PLANO_EMPRESA, fontsize=(y1 - y0) * 0.86, fontname="helv")
+    return doc.tobytes(garbage=3, deflate=True)

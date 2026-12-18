@@ -85,6 +85,9 @@ PORT = int(os.getenv("PORT", "8000"))
 
 # El motor de planos de la oficina (otro proyecto). Si no está, la app no ofrece el plano.
 PLANOS_DIR = os.path.expanduser(os.getenv("PLANOS_DIR", "~/proyectos/planos"))
+# El cajetín del motor lleva la empresa, el logotipo y la firma de la oficina: por defecto salen en blanco
+PLANO_CAJETIN_ORIGINAL = os.getenv("PLANO_CAJETIN_ORIGINAL", "0") == "1"
+PLANO_EMPRESA = os.getenv("PLANO_EMPRESA", "OFICINA TÉCNICA (DEMO)")
 
 # El juez de las dudas: Gemini Decisions, un modelo de decisión (no genera texto: elige entre opciones
 # y da una probabilidad calibrada). Mira la foto y resuelve una duda solo si está muy seguro.
