@@ -15,7 +15,7 @@
    GET    /api/rotulo?q=&tipo=       rótulos del archivo parecidos  (Qdrant)
    GET    /api/normativa?q=          pregunta a la base de conocimiento (Qdrant + gemma3)
    POST   /api/agente                conversar con el agente
-   POST   /api/agente/foto           la foto del boceto: la leen dos modelos y se comparan
+   POST   /api/agente/foto           la foto del boceto: la lee un modelo y otro revisa cada dato
    POST   /api/agente/guardar        guardar el cuadro revisado  (SQLite + Qdrant)
 
  Arrancar:  python app.py   ->  http://localhost:8000
@@ -207,7 +207,7 @@ def demasiado_grande(_error):
 
 @app.post("/api/agente/foto")
 def api_foto():
-    # La foto la leen dos modelos por separado (vision.py); lo que sale es el
+    # La foto la lee un modelo y otro revisa cada dato (vision.py); lo que sale es el
     # mismo texto que antes se tecleaba, y entra al agente como un boceto más.
     cid = str(request.form.get("conversacion_id", ""))[:64]
     foto = request.files.get("foto")

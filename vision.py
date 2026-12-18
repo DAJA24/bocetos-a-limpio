@@ -1,21 +1,26 @@
 # -*- coding: utf-8 -*-
 """
 =============================================================================
- LEER LA FOTO DEL BOCETO: dos lectores y una comparación
+ LEER LA FOTO DEL BOCETO: un lector y un revisor
 =============================================================================
- El técnico no tiene tiempo de teclear el boceto. Aquí la foto la leen DOS
- modelos por separado y el código compara lo que han sacado:
+ El técnico no tiene tiempo de teclear el boceto. Aquí la foto la lee UN modelo
+ y otro, de otro tipo, comprueba cada dato:
 
-   - lector local : un modelo con visión en LM Studio (Qwen 4 de 35B), en la gráfica
-   - lector nube  : Gemini Flash Lite (rápido y gratis para probar)
+   - lector  : un modelo con visión en LM Studio (Qwen 4 de 35B), en la gráfica
+   - revisor : Gemini Decisions, un modelo de decisión. No escribe: mira la foto,
+               elige entre opciones cerradas y da su probabilidad (revisar)
 
- Donde los dos coinciden, el dato se da por bueno. Donde no coinciden, el dato
- se marca con "?" y pasa a ser una DUDA: el agente la resuelve como cualquier
- otra (mira el archivo, estima con el ML y, si no, pregunta al técnico).
+ Lo que el revisor confirma se da por bueno. Lo que no confirma se marca con
+ "?" y pasa a ser una DUDA: el agente la resuelve como cualquier otra (mira el
+ archivo, estima con el ML y, si no, pregunta al técnico). Si quedan dudas, el
+ lector vuelve a leer despacio.
 
- Ningún modelo decide: la comparación es código. Y lo que sale de aquí es el
- mismo texto que antes se tecleaba (IGA / DIF / circuitos), así que el resto
- del agente no cambia.
+ Lo que sale de aquí es el mismo texto que antes se tecleaba (IGA / DIF /
+ circuitos), así que el resto del agente no cambia.
+
+ El montaje anterior sigue en el código y se activa con VISION_SEGUNDO_LECTOR=1:
+ dos lectores (el local y Gemini Flash Lite) que se comparan por código
+ (comparar) y un juez para las dudas (juzgar).
 
  Si un lector no está (sin internet, LM Studio apagado), se sigue con el otro
  y se dice. La foto solo sale del ordenador si VISION_NUBE está activada.
@@ -100,7 +105,7 @@ def a_base64(imagen: Image.Image, giro: int = 0) -> str:
 
 
 # ---------------------------------------------------------------------------
-# 2. LOS DOS LECTORES
+# 2. LOS LECTORES
 # ---------------------------------------------------------------------------
 def _post(url: str, cuerpo: dict, cabeceras: dict, espera: int) -> dict:
     peticion = urllib.request.Request(url, json.dumps(cuerpo).encode(),

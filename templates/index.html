@@ -148,7 +148,7 @@ function pintarMemoria(m) {
   }
 }
 
-// La foto la leen dos modelos por separado y el servidor compara las lecturas.
+// La foto la lee un modelo y otro revisa cada dato en el servidor.
 // Lo que vuelve es el boceto ya en texto (se enseña, para que se pueda corregir)
 // y la primera respuesta del agente.
 async function enviarFoto() {
@@ -158,7 +158,7 @@ async function enviarFoto() {
   nuevoBoceto();
   const estaConversacion = conversacionId;
   añadirAlChat("usuario", "Foto: " + entrada.files[0].name);
-  const pensando = añadirAlChat("traza", "leyendo la foto con dos modelos (un cuadro grande tarda un par de minutos)...");
+  const pensando = añadirAlChat("traza", "leyendo y revisando la foto (un cuadro grande tarda un par de minutos)...");
   const cuerpo = new FormData();
   cuerpo.append("conversacion_id", conversacionId);
   cuerpo.append("foto", entrada.files[0]);
