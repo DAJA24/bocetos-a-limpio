@@ -14,6 +14,8 @@
   .agente  { background: #efe; padding: 6px; margin: 6px 0; white-space: pre-wrap; }
   .traza   { font-size: 12px; color: #888; font-family: monospace; }
   textarea { width: 100%; height: 120px; font-family: monospace; }
+  label.foto { margin-left: 12px; }
+  .traza { white-space: pre-wrap; }
   @media (max-width: 900px) { .columnas { grid-template-columns: 1fr; } }
 </style>
 </head>
@@ -58,6 +60,8 @@
     <div id="chat"></div>
     <textarea id="mensaje" placeholder="Pega la lectura del boceto (IGA, DIF y circuitos), díctalo en texto libre o contesta al agente"></textarea>
     <button onclick="enviar()">Enviar</button>
+    <label class="foto">o sube la foto del boceto
+      <input type="file" id="foto" accept="image/*" onchange="enviarFoto()"></label>
     <p class="traza" id="memoria"></p>
   </div>
 </div>
@@ -128,6 +132,37 @@ function pintarMemoria(m) {
   partes.push(m.estado);
   if (m.herramientas && m.herramientas.length) partes.push("herramientas: " + [...new Set(m.herramientas)].join(", "));
   document.getElementById("memoria").textContent = "Lo que recuerda el agente: " + partes.join(" · ");
+}
+
+// La foto la leen dos modelos por separado y el servidor compara las lecturas.
+// Lo que vuelve es el boceto ya en texto (se enseña, para que se pueda corregir)
+// y la primera respuesta del agente.
+async function enviarFoto() {
+  const entrada = document.getElementById("foto");
+  if (!entrada.files.length) return;
+  entrada.disabled = true;                 // una foto cada vez
+  nuevoBoceto();
+  const estaConversacion = conversacionId;
+  añadirAlChat("usuario", "Foto: " + entrada.files[0].name);
+  const pensando = añadirAlChat("traza", "leyendo la foto con dos modelos (un cuadro grande tarda un par de minutos)...");
+  const cuerpo = new FormData();
+  cuerpo.append("conversacion_id", conversacionId);
+  cuerpo.append("foto", entrada.files[0]);
+  let datos;
+  try {
+    datos = await (await fetch("/api/agente/foto", { method: "POST", body: cuerpo })).json();
+  } catch (error) {
+    datos = { error: "No he podido hablar con el servidor." };
+  }
+  entrada.value = "";
+  entrada.disabled = false;
+  if (estaConversacion !== conversacionId) return;   // mientras leía se empezó otro boceto
+  pensando.remove();
+  if (datos.error) { añadirAlChat("agente", datos.error); return; }
+  if (datos.lectura) añadirAlChat("usuario", datos.lectura);
+  añadirAlChat("traza", datos.aviso);
+  if (datos.respuesta) añadirAlChat("agente", datos.respuesta);
+  if (datos.memoria) pintarMemoria(datos.memoria);
 }
 
 async function enviar() {

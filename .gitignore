@@ -4,3 +4,4 @@ qdrant_local/
 __pycache__/
 *.pyc
 .venv/
+evaluacion/*.local.json

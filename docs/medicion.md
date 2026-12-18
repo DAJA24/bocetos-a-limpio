@@ -312,7 +312,30 @@ Sin la regla contesta las 6 trampas con lo que tenga delante: a «¿quién ganó
 
 La primera vez que lancé los experimentos, dos llamadas de las versiones A y B (sin esquema) no terminaban: el modelo entró en bucle repitiendo texto y una estuvo hora y media generando. No había puesto tope de longitud. Añadí `num_predict = 1024` en `llm.py` (el cuadro más grande en JSON no llega a 700 tokens) y los repetí enteros: 27 minutos. Las cifras de arriba son de esa segunda vez.
 
-## 9. Cómo repetirlo
+## 9. Lectura de la foto del boceto
+
+4 bocetos reales a mano de una obra (uno de 28 interruptores), cada uno con su plano hecho en CAD: el texto del PDF es la respuesta correcta. En total 37 calibres y 11 sensibilidades. Las fotos no se suben al repositorio.
+
+| Quién | Calibres bien | Calibres falsos | mA bien | mA falsos | Dudas |
+|---|---|---|---|---|---|
+| Lector de la nube solo (Gemini Flash Lite) | 27/37 | 2 | 8/11 | 0 | - |
+| Lector local solo (Qwen 4 35B) | 36/37 | 0 | 11/11 | 0 | - |
+| Comparados, cualquier desacuerdo es duda | 16/37 | 0 | 7/11 | 0 | 25 |
+| **Comparados, en los calibres manda el local (lo que usa el agente)** | 31/37 | **0** | 7/11 | **0** | 10 |
+
+Cómo leerlo: el lector de la nube, solo, deja pasar dos calibres falsos. Si cualquier desacuerdo fuera duda no pasaría nada falso, pero quedarían 25 dudas de 48 datos y el técnico acabaría contestando a todo. Como casi todos los desacuerdos eran fallos de la nube en calibres de circuitos, la regla final es: **en los calibres vale lo que lee el local cuando lo ve claro; en la sensibilidad de un diferencial y en el interruptor general hacen falta los dos**. Así quedan 31 de 37 calibres firmes, ningún dato falso como firme y 10 dudas, que resuelve el agente con el archivo, la regresión o preguntando.
+
+El lector de la nube no lee igual dos veces. En la pasada anterior, con las mismas fotos, acertó 35 de 37 calibres y la comparación dejó 35 de 37 firmes, 10 de 11 sensibilidades y 9 dudas. Lo que se repite en todas las pasadas es lo importante: **ningún dato falso queda como firme**. El lector local sí fue estable: 36 de 37 y 11 de 11 las tres veces.
+
+Por qué no fiarse solo del local, si solo acierta 36 de 37: con un lector no hay forma de saber cuál de sus datos es el malo, y en una medición anterior con otro modelo local (Qwen 3.8) también colaba un calibre falso. La segunda lectura se queda para lo que más importa (30 frente a 300 mA).
+
+Otros modelos locales probados sobre las mismas fotos, leyendo texto suelto: gemma3:4b 13/37 calibres con 10 inventados; glm-ocr 3/37; qwen3-vl:8b lee los tres cuadros pequeños y entra en bucle con el grande.
+
+Esta parte está medida en otro ordenador (RTX 5070 Ti de 16 GB), porque el lector local no cabe en 6 GB. Tiempos: nube 1 a 6 s; local entre 17 s y 1 min 40 s por foto, contando los cuatro giros.
+
+Límites de esta medición: son 4 bocetos de una sola obra y un solo técnico; los rótulos no se puntúan aquí (los corrige el paso de rótulos); el lector de la nube no da siempre la misma lectura entre pasadas; y la regla de «manda el local» está elegida mirando estos mismos 4 bocetos, así que su 0 de falsos hay que confirmarlo con bocetos nuevos.
+
+## 10. Cómo repetirlo
 
 Con el entorno montado como dice el README (Ollama con gemma3:4b y bge-m3, `pip install -r requirements.txt`, `python seed.py`):
 
@@ -323,11 +346,13 @@ Con el entorno montado como dice el README (Ollama con gemma3:4b y bge-m3, `pip 
 | Embeddings y umbral de rótulos | `python -m evaluacion.comparar_rotulos` | `evaluacion/resultados/rotulos.txt` | 2 min |
 | Troceo | `python -m evaluacion.comparar_troceo` | `evaluacion/resultados/troceo.txt` | 10 min |
 | **Batería completa** | `python -m evaluacion.lanzar_bateria` | `evaluacion/resultados/bateria.md` y `.json` | 10 min |
+| Lectura de la foto (necesita LM Studio, la clave de Gemini y `FOTOS_PRUEBA`) | `python -m evaluacion.medir_foto` | `evaluacion/resultados/foto.md` | 13 min |
+| Pruebas de la comparación | `python -m unittest tests.test_vision` | pantalla | 1 s |
 | Experimentos de prompting | `python -m evaluacion.experimentos_prompting` | `evaluacion/resultados/prompting.md` y `.json`, `docs/capturas/` | 27 min |
 
 Los cuatro primeros escriben por pantalla: se guardan con `> fichero.txt`. Todo usa temperatura 0 y semilla 42 (`config.py`); los modelos de scikit-learn llevan `random_state=42`. Hay que lanzarlos de uno en uno y con la web parada, porque Qdrant en modo local solo deja un proceso.
 
-## 10. Lo que hay que saber para leer estas cifras
+## 11. Lo que hay que saber para leer estas cifras
 
 - **Las baterías son pequeñas y las hice yo**: 32 preguntas de normativa, 47 rótulos, 25 preguntas de enrutado, 12 escenarios y 8 dictados. Sirven para comparar opciones y encontrar fallos, no para dar un porcentaje fino.
 - **El embedding y los umbrales se eligieron con las mismas pruebas con las que doy el resultado** (los 47 rótulos y las 32 preguntas). No tenía más datos etiquetados para separar. El «34 bien, 1 mal, 12 preguntados» es por eso algo optimista. En el ML no pasa: ahí el test es de obras que el modelo no ha visto y no se usó para elegir nada.

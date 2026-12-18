@@ -11,7 +11,7 @@ Antes de empezar me planteé tres maneras de atacar el mismo problema de la ofic
 | Opción | A favor | En contra |
 |---|---|---|
 | Un chat solo de normativa (RAG sobre el REBT) | Fácil de montar y de medir | No hay ML con datos propios y no hay agente: solo busca y contesta |
-| Que un modelo de visión lea el boceto y lo dé todo hecho | Es lo que de verdad ahorra tiempo | Lo probé en la preparación: lee bien la estructura pero inventa sensibilidades, y nadie revisa lo que saca |
+| Que un modelo de visión lea el boceto y lo dé todo hecho | Es lo que de verdad ahorra tiempo | Lo probé en la preparación: lee bien la estructura pero inventa sensibilidades, y nadie revisa lo que saca. Al final la foto sí entra, pero leída por dos modelos y revisada por el agente (apartado 10) |
 | **Un agente que revisa lo leído (elegida)** | Los tres pilares hacen falta y el fallo del modelo no llega al plano | Más piezas que montar y que medir |
 
 Me quedo con el agente porque es un problema real que conozco, tengo datos propios de verdad (532 planos unifilares en PDF de 207 obras) y encaja con los tres pilares: el RAG tiene sentido (archivo de planos y normativa), el LLM hace falta para entender texto libre y las preguntas del técnico, y el ML sale del propio archivo (deducir el tipo de cuadro y estimar el interruptor general). Además es la pieza que le falta al modelo de visión: alguien que compruebe lo que ha leído.
@@ -175,9 +175,35 @@ La regla «el IGA tiene que ser de 25 A como mínimo» de la tarea anterior es d
 
 Cada respuesta dice de dónde sale («Fuente: modelo de regresión (Lineal)», «Fuentes: [1] 02_itc_bt_24_diferenciales.md, …»). La web enseña qué herramientas ha usado en cada conversación.
 
-## 10. Límites que conozco
+## 10. La foto del boceto: dos lectores que se comparan
 
-- La lectura del boceto (el modelo de visión) no es parte de este trabajo: el agente empieza en el texto. En la preparación del proyecto qwen3.5:4b leía bien la estructura pero inventaba sensibilidades.
+**El problema**: el agente empezaba en el texto, así que alguien tenía que teclear el boceto. El técnico no tiene ese tiempo. Hacía falta que valiera la foto.
+
+**Lo que probé** (4 bocetos reales a mano, cada uno con su plano ya hecho en CAD como respuesta correcta; 37 calibres y 11 sensibilidades):
+
+| Opción | Resultado | Por qué no / por qué sí |
+|---|---|---|
+| gemma3:4b (el modelo del proyecto, también ve imágenes) | 13 de 37 calibres, inventa 10 | No vale |
+| glm-ocr y qwen3-vl:8b en Ollama | Leen los cuadros pequeños; el grande no (bucle repitiendo «2x10») | No valen para un cuadro general |
+| Un lector y un modelo «juez» que ve la foto y corrige la lectura | Arregla rótulos, pero quitó 2 calibres que estaban bien | Un juez también se equivoca y no deja rastro |
+| **Dos lectores por separado y comparar por código (elegida)** | 31 de 37 calibres firmes, ninguno falso, 10 dudas | Lo delicado que no coincide se convierte en duda |
+
+**Cómo queda** (`vision.py`): la foto la leen dos modelos sin verse, Qwen 4 de 35B en local (LM Studio) y Gemini Flash Lite en la nube, y los dos devuelven el mismo formato de líneas que ya leía el agente. El código empareja los diferenciales por los circuitos que tienen debajo y los circuitos por su rótulo. Dato en el que coinciden: firme. En los calibres, si no coinciden vale el del lector local cuando lo ve claro (medido: era casi siempre la nube la que fallaba, y así las dudas bajan de 25 a 10 sin que pase ningún dato falso). En la sensibilidad de un diferencial y en el interruptor general, que es lo delicado, hacen falta los dos: si no coinciden se marca con `?` y entra por el camino de las dudas que ya existía (el archivo dice lo habitual, la regresión estima el IGA y, si no, se pregunta al técnico).
+
+Es la misma decisión del apartado 2 llevada a la lectura: **ningún modelo decide**. Y el resto del agente no cambia, porque lo que sale es el texto de siempre.
+
+**Detalles que salieron midiendo**:
+- Al lector de la nube le da igual cómo esté girada la hoja; al local no. El local hace un pase rápido sin pensar de los cuatro giros y se queda con el que más se parece a la otra lectura.
+- El local pensando lee mejor la letra pero tarda y a veces gasta toda la respuesta en pensar. Por eso solo mira con cuidado cuando el pase rápido no coincide con la nube.
+- Preguntarle a un modelo «¿cuántos grados está girada?» no sirve: contesta siempre lo mismo.
+- En paralelo LM Studio reparte el contexto entre peticiones y la imagen no cabe: los pases van de uno en uno.
+- Si falta un lector (sin internet o LM Studio apagado) se sigue con el otro y se avisa. Con `VISION_NUBE=0` la foto no sale del ordenador.
+
+Resultado en `docs/medicion.md`, apartado 9.
+
+## 11. Límites que conozco
+
+- La lectura de la foto está medida con solo 4 bocetos reales (apartado 10). El lector local tarda entre medio minuto y dos minutos por foto, en un cuadro grande todavía quedan unas 9 dudas de 36 datos, y el lector de la nube no lee igual dos veces. Con la nube activada, la foto sale del ordenador.
 - El archivo hereda los fallos del lector de planos (78 % de rótulos iguales): hay rótulos raros como «secundario Cuadro».
 - El clasificador confunde comunes y generales (9 de 26 comunes de test salen generales): hay cuadros mixtos de verdad.
 - La memoria de la conversación está en RAM: se pierde al reiniciar la web.

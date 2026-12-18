@@ -67,4 +67,18 @@ FRAGMENTOS_NORMATIVA = 3
 # Troceo de la base de conocimiento: "secciones" (elegido), "fijo" o "documento".
 TROCEO = os.getenv("TROCEO", "secciones")
 
+# Lectura de la foto del boceto (vision.py): dos lectores que se comparan
+VISION_LOCAL = os.getenv("VISION_LOCAL", "1") == "1"            # modelo con visión en LM Studio
+VISION_LOCAL_URL = os.getenv("VISION_LOCAL_URL", "http://localhost:1234/v1")
+VISION_LOCAL_MODEL = os.getenv("VISION_LOCAL_MODEL", "huihui-qwen4-35b-a3b-abliterated")
+VISION_LOCAL_ESPERA = int(os.getenv("VISION_LOCAL_ESPERA", "300"))
+# 1: en los calibres vale el lector local aunque la nube lea otra cosa (menos dudas);
+# 0: cualquier desacuerdo es duda. Las sensibilidades y el IGA siempre necesitan a los dos.
+VISION_MANDA_LOCAL = os.getenv("VISION_MANDA_LOCAL", "1") == "1"
+VISION_NUBE = os.getenv("VISION_NUBE", "1") == "1"              # con 0 la foto no sale del ordenador
+VISION_NUBE_MODEL = os.getenv("VISION_NUBE_MODEL", "gemini-flash-lite-latest")
+VISION_NUBE_ESPERA = int(os.getenv("VISION_NUBE_ESPERA", "60"))
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")                # solo en .env, nunca en el código
+FOTOS_PRUEBA = os.getenv("FOTOS_PRUEBA", "")                    # carpeta con bocetos reales y su plano (no se sube)
+
 PORT = int(os.getenv("PORT", "8000"))

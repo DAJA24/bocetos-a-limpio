@@ -15,6 +15,7 @@
    GET    /api/rotulo?q=&tipo=       rótulos del archivo parecidos  (Qdrant)
    GET    /api/normativa?q=          pregunta a la base de conocimiento (Qdrant + gemma3)
    POST   /api/agente                conversar con el agente
+   POST   /api/agente/foto           la foto del boceto: la leen dos modelos y se comparan
    POST   /api/agente/guardar        guardar el cuadro revisado  (SQLite + Qdrant)
 
  Arrancar:  python app.py   ->  http://localhost:8000
@@ -29,11 +30,14 @@ import config
 import db
 import herramientas
 import rag
+import vision
 
 logging.basicConfig(level=logging.INFO, format="[%(name)s] %(message)s")
 logging.getLogger("httpx").setLevel(logging.WARNING)   # sin una línea por cada llamada a Ollama
 log = logging.getLogger("app")
 app = Flask(__name__)
+MAX_FOTO = 12 * 1024 * 1024
+app.config["MAX_CONTENT_LENGTH"] = MAX_FOTO + 1024 * 1024
 
 
 # ---------------------------------------------------------------------------
@@ -129,6 +133,44 @@ def api_agente():
         return jsonify({"respuesta": "No he podido contestar: revisa que Ollama esté arrancado "
                                      "y con los modelos descargados.", "memoria": None}), 500
     return jsonify({"respuesta": respuesta, "memoria": memoria})
+
+
+@app.errorhandler(413)
+def demasiado_grande(_error):
+    return jsonify({"error": "La foto pesa demasiado (máximo 12 MB)"}), 413
+
+
+@app.post("/api/agente/foto")
+def api_foto():
+    # La foto la leen dos modelos por separado (vision.py); lo que sale es el
+    # mismo texto que antes se tecleaba, y entra al agente como un boceto más.
+    cid = str(request.form.get("conversacion_id", ""))[:64]
+    foto = request.files.get("foto")
+    if not cid or foto is None:
+        return jsonify({"error": "Faltan conversacion_id o la foto"}), 400
+    datos = foto.read(MAX_FOTO + 1)
+    if len(datos) > MAX_FOTO:
+        return jsonify({"error": "La foto pesa demasiado (máximo 12 MB)"}), 413
+    giro = request.form.get("giro", "")
+    try:
+        lectura = vision.leer_foto(datos, int(giro) if giro in ("0", "90", "180", "270") else None)
+    except vision.FotoNoValida:
+        return jsonify({"error": "Eso no es una foto que pueda abrir (vale JPG o PNG)"}), 400
+    except Exception:
+        log.exception("error leyendo la foto")
+        return jsonify({"error": "No he podido leer la foto: revisa que LM Studio esté arrancado o que haya internet."}), 500
+    aviso = vision.resumen(lectura)
+    if not lectura["texto"]:
+        return jsonify({"lectura": "", "aviso": aviso, "respuesta": None, "memoria": None})
+    try:
+        agente.olvidar(cid)                     # una foto es un boceto nuevo
+        respuesta, memoria = agente.preguntar(cid, lectura["texto"], request.host_url)
+    except Exception:
+        log.exception("error en el agente")
+        return jsonify({"lectura": lectura["texto"], "aviso": aviso, "memoria": None,
+                        "respuesta": "He leído la foto pero no he podido revisarla: ¿está Ollama arrancado?"}), 500
+    return jsonify({"lectura": lectura["texto"], "aviso": aviso, "respuesta": respuesta, "memoria": memoria,
+                    "lectores": lectura["lectores"], "giro": lectura["giro"]})
 
 
 @app.post("/api/agente/guardar")

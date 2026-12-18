@@ -26,6 +26,7 @@ flowchart LR
     A -->|7 preguntas| RT[enrutado con<br/>salida estructurada] --> H[herramienta + fuente]
 ```
 
+0. **Foto** (opcional): se sube la foto del boceto y la leen dos modelos por separado, uno local en LM Studio y Gemini Flash Lite. El código compara las dos lecturas: lo que coincide vale y lo que no se marca con `?` y pasa a ser una duda (`vision.py`). Hace falta LM Studio con un modelo con visión y `GEMINI_API_KEY` en `.env`; con `VISION_NUBE=0` la foto no sale del ordenador.
 1. **Leer**: si la lectura viene en líneas (`IGA: 4x40 A`, `DIF 2x40 A 30 mA`, `- 2x10 A Alumbrado`) la leen expresiones regulares; si viene dictada en texto libre, gemma3 la pasa a JSON con salida estructurada.
 2. **Tipo**: si el boceto no dice de qué es el cuadro, lo deduce el clasificador. Si no llega al 80 % de confianza, pregunta entre los dos tipos más probables.
 3. **Obra**: si falta, la pregunta.
