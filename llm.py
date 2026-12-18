@@ -12,6 +12,7 @@ Todo lo que controla la salida del modelo está aquí y se pasa siempre:
     estuvo hora y media). El cuadro más grande en JSON no llega a 700 tokens.
 """
 import json
+import urllib.request
 
 import ollama
 
@@ -20,11 +21,32 @@ import config
 _ollama = ollama.Client(host=config.OLLAMA_HOST)
 
 
+# Un modelo que no está en Ollama sino en LM Studio (API tipo OpenAI) se pide con el
+# prefijo "lmstudio:" en LLM_MODEL. Mismos controles: temperatura, semilla, tope y esquema.
+LMSTUDIO = "lmstudio:"
+
+
+def _lmstudio(modelo: str, cuerpo: dict) -> dict:
+    cuerpo = {"model": modelo[len(LMSTUDIO):], "reasoning_effort": "none", **cuerpo}   # sin "pensar": respuestas cortas
+    peticion = urllib.request.Request(config.VISION_LOCAL_URL.rstrip("/") + "/chat/completions",
+                                      json.dumps(cuerpo).encode(), {"Content-Type": "application/json"})
+    with urllib.request.urlopen(peticion, timeout=config.VISION_LOCAL_ESPERA) as respuesta:
+        return json.load(respuesta)["choices"][0]["message"]
+
+
 def chat(mensajes: list[dict], formato: dict | None = None, temperatura: float = 0.0,
          semilla: int = config.SEMILLA, num_ctx: int = 4096, modelo: str | None = None,
          max_tokens: int = 1024) -> str:
+    modelo = modelo or config.LLM_MODEL
+    if modelo.startswith(LMSTUDIO):
+        cuerpo = {"messages": mensajes, "temperature": temperatura, "seed": semilla, "max_tokens": max_tokens}
+        if formato is not None:
+            cuerpo["response_format"] = {"type": "json_schema",
+                                         "json_schema": {"name": "salida", "strict": True, "schema": formato}}
+        texto = (_lmstudio(modelo, cuerpo).get("content") or "").strip()
+        return texto if formato is not None else texto.replace("**", "")
     respuesta = _ollama.chat(
-        model=modelo or config.LLM_MODEL,
+        model=modelo,
         messages=mensajes,
         format=formato,
         options={"temperature": temperatura, "seed": semilla, "num_ctx": num_ctx,
@@ -48,6 +70,13 @@ def _pensar() -> dict:
 def elegir_herramienta(mensajes: list[dict], herramientas: list[dict], temperatura: float = 0.0,
                        semilla: int = config.SEMILLA) -> tuple[str | None, dict]:
     """Tool calling de verdad: el modelo recibe las herramientas y devuelve a cuál llama."""
+    if config.LLM_MODEL.startswith(LMSTUDIO):
+        mensaje = _lmstudio(config.LLM_MODEL, {"messages": mensajes, "tools": herramientas, "temperature": temperatura,
+                                               "seed": semilla, "max_tokens": 256})
+        llamadas = mensaje.get("tool_calls") or []
+        if not llamadas:
+            return None, {}
+        return llamadas[0]["function"]["name"], json.loads(llamadas[0]["function"].get("arguments") or "{}")
     respuesta = _ollama.chat(
         model=config.LLM_MODEL, messages=mensajes, tools=herramientas,
         options={"temperature": temperatura, "seed": semilla, "num_ctx": 4096, "num_predict": 256},

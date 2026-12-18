@@ -31,5 +31,22 @@
     {% endfor %}
   {% endfor %}
 </table>
+
+<!-- Lo que se lleva a otros documentos: sale de los datos revisados, no del modelo -->
+<h2>Lista de material</h2>
+<table>
+  <tr><th>Aparato</th><th>Calibre</th><th>Sensibilidad</th><th>Unidades</th></tr>
+  {% for m in material %}
+  <tr><td>{{ m.aparato }}</td><td>{{ m.calibre }}</td><td>{{ (m.ma ~ " mA") if m.ma else "" }}</td><td>{{ m.unidades }}</td></tr>
+  {% endfor %}
+</table>
+{% if hay_plano %}
+<h2>El plano</h2>
+<p>Con estos datos, el motor de planos de la oficina dibuja el unifilar:
+   <a href="/cuadro/{{ cuadro.id }}/plano.pdf" target="_blank"><b>abrir el plano (PDF)</b></a></p>
+<iframe src="/cuadro/{{ cuadro.id }}/plano.pdf#view=FitH" style="width:100%;height:520px;border:1px solid #ddd"></iframe>
+{% endif %}
+<p><a href="/cuadro/{{ cuadro.id }}/material.csv">Descargar la lista (CSV)</a> ·
+   <a href="/cuadro/{{ cuadro.id }}/datos.json">Datos del cuadro (JSON)</a></p>
 </body>
 </html>

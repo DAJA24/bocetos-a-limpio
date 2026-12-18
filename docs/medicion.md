@@ -312,7 +312,70 @@ Sin la regla contesta las 6 trampas con lo que tenga delante: a «¿quién ganó
 
 La primera vez que lancé los experimentos, dos llamadas de las versiones A y B (sin esquema) no terminaban: el modelo entró en bucle repitiendo texto y una estuvo hora y media generando. No había puesto tope de longitud. Añadí `num_predict = 1024` en `llm.py` (el cuadro más grande en JSON no llega a 700 tokens) y los repetí enteros: 27 minutos. Las cifras de arriba son de esa segunda vez.
 
-## 9. Cómo repetirlo
+## 9. Lectura de la foto del boceto
+
+4 bocetos reales a mano de una obra (uno de 28 interruptores), cada uno con su plano hecho en CAD: el texto del PDF es la respuesta correcta. En total 37 calibres y 11 sensibilidades. Las fotos no se suben al repositorio.
+
+| Quién | Calibres bien | Calibres falsos | mA bien | mA falsos | Dudas |
+|---|---|---|---|---|---|
+| Lector de la nube solo (Gemini Flash Lite) | 36/37 | 1 | 11/11 | 0 | - |
+| Lector local solo (Qwen 4 35B) | 36/37 | 0 | 11/11 | 0 | - |
+| Comparados, cualquier desacuerdo es duda | 34/37 | 0 | 11/11 | 0 | 3 |
+| **Comparados, en los calibres manda el local (lo que usa el agente)** | 35/37 | **0** | 11/11 | **0** | 2 |
+| Lo anterior + Gemini Decisions como juez de las dudas | 36/37 | 0 | 11/11 | 0 | 0 |
+| **Un lector (Qwen 4) + Gemini Decisions revisando cada dato (lo que usa el agente)** | 33/37 | **0** | 11/11 | **0** | 3 |
+
+**Lo que usa el agente es la última fila: un solo lector y un revisor.** Qwen 4 lee la foto en local y Gemini Decisions, un modelo de decisión, revisa cada dato sobre la foto: una pregunta cerrada por dato, con el valor leído y los calibres vecinos como opciones (47 preguntas en los 4 bocetos, una llamada de menos de un segundo por foto). Con 0,9 o más de seguridad, si elige lo leído el dato es firme; si dice que ese circuito no está, se quita; si elige otro calibre, lector y revisor no coinciden y queda como duda (solo en el interruptor general, que es único, se acepta la corrección). Si quedan dudas, Qwen 4 vuelve a leer despacio y se revisa otra vez. Resultado medido en vivo: **44 de 48 datos firmes y correctos, ningún dato falso como firme y 3 dudas**, entre 9 y 100 segundos por foto.
+
+Frente a los dos lectores con juez pierde 3 datos firmes (44 en vez de 47) y deja 3 dudas en vez de 0. A cambio hay un modelo menos, no hay que emparejar dos lecturas y el lector de la nube, que no leía igual dos veces, desaparece. Es una decisión de simplicidad, no de acierto, y así está dicho.
+
+Tres cosas que salieron al medirlo:
+
+- **Preguntar «¿pone X?» con sí o no funcionaba peor** que dar opciones: 8 dudas de 44 frente a 3 de 47. Con opciones el modelo de decisión compara.
+- **Una corrección del revisor fue falsa** con 0,96 de seguridad: cambió a 2x10 el circuito «Alumbrado fijo», que es de 2x16. En ese cuadro hay cinco rótulos que empiezan por «Alumbrado» y la pregunta, que identifica el circuito por su rótulo, no distingue cuál. Por eso una contradicción entre lector y revisor ya no corrige: es duda. Esta regla está puesta después de ver el fallo en estos mismos bocetos.
+- **Sin segundo lector no había con qué elegir el giro de la hoja.** Ahora Qwen 4 hace el pase rápido de los cuatro giros y el revisor dice cuál se lee mejor. Y si un aparato sale sin rótulo, Qwen 4 mira otra vez solo ese rótulo (así salió «Puerta Garaje»).
+
+Las filas de arriba (dos lectores) se quedan como comparación: el código sigue ahí y se activa con `VISION_SEGUNDO_LECTOR=1`. Lo que sigue describe ese montaje anterior.
+
+Cómo leerlo: comparados quedan 35 de 37 calibres y las 11 sensibilidades como firmes, **ningún dato falso como firme** y 2 dudas de 48 datos, que resuelve el agente con el archivo, la regresión o preguntando. El lector de la nube, solo, cuela un calibre falso. La regla: lo que coincide es firme; en el calibre de algo que ven los dos, si no coinciden vale el del local cuando lo ve claro; la sensibilidad de un diferencial y el interruptor general necesitan a los dos; y lo que solo ve un lector es siempre duda.
+
+Lo que más bajó las dudas no fue esa regla (quita 1 de 3), sino dos cosas del código:
+
+- **Emparejar bien.** Cada lector agrupa los circuitos bajo los diferenciales a su manera, y al principio eso contaba como desacuerdo (25 dudas). Ahora dos diferenciales son el mismo solo si comparten circuitos, y un circuito que los dos ven bajo diferenciales distintos se casa una vez; si esos diferenciales tienen distinta sensibilidad, queda como duda.
+- **Un aparato leído sin su rótulo.** En el boceto más pequeño el lector local leyó el magnetotérmico pero no su rótulo; sin rótulo no había con qué emparejarlo y el diferencial salía repetido, todo en duda (6 de las 8 dudas que quedaban). Ahora, si en el otro lector hay un único sitio donde encaja, toma ese rótulo y se avisa. Esta última cifra está recalculada con las mismas lecturas guardadas, sin volver a leer las fotos.
+- **Un juez para las dudas: Gemini Decisions.** No es un LLM: es un modelo de decisión (los llamados System One, como Jev). No escribe texto; recibe la foto y una pregunta cerrada (¿4x25 o 4x32?) y devuelve la opción y una probabilidad calibrada, en menos de un segundo y sin tokens de salida. Solo se le preguntan dudas de calibre, y solo se acepta su respuesta si la probabilidad pasa de 0,9. La sensibilidad de un diferencial no se le pregunta nunca. Si está igual de seguro de que algo que solo vio un lector no está en la foto, no se apunta. En los 4 bocetos se le preguntaron los 3 desacuerdos de calibre entre lectores y acertó los 3: el interruptor general es 4x32 (0,99), «Enchufes Garaje» es 2x16 (0,99) y «Alumbrado Garaje» no existe (0,97: era un circuito repetido con el rótulo mal leído). Quedan 0 dudas. Son solo 3 preguntas de una obra: es una primera medida, no una garantía. Medido con las lecturas guardadas de los dos lectores y las fotos reales.
+- **Pedir otra lectura a la nube cuando sale sin estructura.** El lector de la nube no lee igual dos veces: a veces escribe los diferenciales como si fueran circuitos. Sin tratarlo, una pasada dejó 31 dudas (ninguna falsa: la comparación lo paró). Ahora el código lo detecta (circuitos sin rótulo) y pide otra lectura, hasta tres.
+
+Variación entre pasadas con las mismas fotos: el local fue estable (36 de 37 y 11 de 11 en todas); la nube acertó entre 27 y 36 calibres. En ninguna pasada un dato falso quedó como firme.
+
+Por qué no fiarse solo del local, si solo acierta 36 de 37: con un lector no hay forma de saber cuál de sus datos es el malo, y otro modelo local probado antes (Qwen 3.8) colaba un calibre falso. La segunda lectura se queda para lo que más importa (30 frente a 300 mA).
+
+Otros modelos locales probados sobre las mismas fotos, leyendo texto suelto: gemma3:4b 13/37 calibres con 10 inventados; glm-ocr 3/37; qwen3-vl:8b lee los tres cuadros pequeños y entra en bucle con el grande.
+
+Esta parte está medida en otro ordenador (RTX 5070 Ti de 16 GB), porque el lector local no cabe en 6 GB. Tiempos: nube 1 a 6 s; local entre 17 s y 4 min y medio por foto, contando los cuatro giros.
+
+Límites de esta medición: son 4 bocetos de una sola obra y un solo técnico; los rótulos no se puntúan aquí (los corrige el paso de rótulos); el lector de la nube no da siempre la misma lectura entre pasadas; y la regla de «manda el local» está elegida mirando estos mismos 4 bocetos, así que su 0 de falsos hay que confirmarlo con bocetos nuevos.
+
+## 10. El modelo de texto: gemma3:4b frente a Qwen 4
+
+Todo lo anterior está medido con gemma3:4b en Ollama, el modelo de clase, que cabe en una gráfica de 6 GB. El último día probé el mismo Qwen 4 de 35B que lee la foto (en LM Studio, gráfica de 16 GB) en el trabajo de texto, con las mismas pruebas, temperatura 0 y semilla 42:
+
+| Prueba | gemma3:4b | Qwen 4 35B |
+|---|---|---|
+| Dictado a JSON: dictados perfectos | 4/8 | 8/8 |
+| Dictado: datos inventados | 4 | 0 |
+| Dictado: obedece la orden escondida | sí | no |
+| Enrutado con esquema (25 preguntas) | 88 % | 100 % |
+| Normativa correcta, con cita (26) | 100 % | 100 % |
+| Trampas paradas (6) | 5 | 6 |
+| Escenarios del agente (12) | 12 | 12 |
+| Batería entera | 661 s | 138 s |
+
+Qwen 4 es mejor en todo lo que gemma fallaba y cinco veces más rápido. Aun así el modelo por defecto del repositorio sigue siendo gemma3:4b: es el de clase, corre en cualquier portátil con Ollama y todos los experimentos de prompting del apartado 8 están hechos con él. Qwen 4 se activa con una línea en `.env` (`LLM_MODEL=lmstudio:...`) y es el que uso en mi ordenador. Una cosa no mejora: con tool calling de verdad Qwen 4 acierta el 68 % del enrutado; con salida estructurada, el 100 %, que es lo que usa el agente.
+
+Detalle: `evaluacion/resultados/llm.md` (11 modelos) y `bateria_qwen4.md`.
+
+## 11. Cómo repetirlo
 
 Con el entorno montado como dice el README (Ollama con gemma3:4b y bge-m3, `pip install -r requirements.txt`, `python seed.py`):
 
@@ -323,11 +386,13 @@ Con el entorno montado como dice el README (Ollama con gemma3:4b y bge-m3, `pip 
 | Embeddings y umbral de rótulos | `python -m evaluacion.comparar_rotulos` | `evaluacion/resultados/rotulos.txt` | 2 min |
 | Troceo | `python -m evaluacion.comparar_troceo` | `evaluacion/resultados/troceo.txt` | 10 min |
 | **Batería completa** | `python -m evaluacion.lanzar_bateria` | `evaluacion/resultados/bateria.md` y `.json` | 10 min |
+| Lectura de la foto (necesita LM Studio, la clave de Gemini y `FOTOS_PRUEBA`) | `python -m evaluacion.medir_foto` | `evaluacion/resultados/foto.md` | 13 min |
+| Pruebas de la comparación | `python -m unittest tests.test_vision` | pantalla | 1 s |
 | Experimentos de prompting | `python -m evaluacion.experimentos_prompting` | `evaluacion/resultados/prompting.md` y `.json`, `docs/capturas/` | 27 min |
 
 Los cuatro primeros escriben por pantalla: se guardan con `> fichero.txt`. Todo usa temperatura 0 y semilla 42 (`config.py`); los modelos de scikit-learn llevan `random_state=42`. Hay que lanzarlos de uno en uno y con la web parada, porque Qdrant en modo local solo deja un proceso.
 
-## 10. Lo que hay que saber para leer estas cifras
+## 12. Lo que hay que saber para leer estas cifras
 
 - **Las baterías son pequeñas y las hice yo**: 32 preguntas de normativa, 47 rótulos, 25 preguntas de enrutado, 12 escenarios y 8 dictados. Sirven para comparar opciones y encontrar fallos, no para dar un porcentaje fino.
 - **El embedding y los umbrales se eligieron con las mismas pruebas con las que doy el resultado** (los 47 rótulos y las 32 preguntas). No tenía más datos etiquetados para separar. El «34 bien, 1 mal, 12 preguntados» es por eso algo optimista. En el ML no pasa: ahí el test es de obras que el modelo no ha visto y no se usó para elegir nada.

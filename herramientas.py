@@ -127,3 +127,33 @@ def como_va_en_el_archivo(tipo: str, rotulo: str) -> dict:
             rotulo = candidatos[0]["rotulo"]
             datos = db.como_va_en_el_archivo(tipo, rotulo)
     return {"rotulo": rotulo, **datos}
+
+
+# ---------------------------------------------------------------------------
+# LOS DATOS QUE SALEN: lista de material de un cuadro
+# ---------------------------------------------------------------------------
+def lista_material(cuadro: dict) -> list[dict]:
+    """Los aparatos de un cuadro, agrupados y contados: lo que hace falta para el
+    presupuesto o el pedido. Sale de los datos ya revisados, no del modelo."""
+    def polos(calibre):
+        return int(calibre.split("x")[0])
+
+    def amperios(calibre):
+        return int(calibre.split("x")[1].split()[0])
+
+    filas = []
+    if cuadro.get("iga"):
+        filas.append({"aparato": "Interruptor general", "calibre": cuadro["iga"], "ma": None, "unidades": 1})
+    difs, magnetos = {}, {}
+    for dif in cuadro.get("diferenciales", []):
+        clave = (dif["calibre"], int(dif["ma"]))
+        difs[clave] = difs.get(clave, 0) + 1
+        for c in dif["circuitos"]:
+            magnetos[c["calibre"]] = magnetos.get(c["calibre"], 0) + 1
+    for c in cuadro.get("sin_diferencial", []):
+        magnetos[c["calibre"]] = magnetos.get(c["calibre"], 0) + 1
+    for (calibre, ma), n in sorted(difs.items(), key=lambda x: (polos(x[0][0]), amperios(x[0][0]), x[0][1])):
+        filas.append({"aparato": "Diferencial", "calibre": calibre, "ma": ma, "unidades": n})
+    for calibre, n in sorted(magnetos.items(), key=lambda x: (polos(x[0]), amperios(x[0]))):
+        filas.append({"aparato": "Magnetotérmico", "calibre": calibre, "ma": None, "unidades": n})
+    return filas

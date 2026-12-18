@@ -11,7 +11,7 @@ Antes de empezar me planteé tres maneras de atacar el mismo problema de la ofic
 | Opción | A favor | En contra |
 |---|---|---|
 | Un chat solo de normativa (RAG sobre el REBT) | Fácil de montar y de medir | No hay ML con datos propios y no hay agente: solo busca y contesta |
-| Que un modelo de visión lea el boceto y lo dé todo hecho | Es lo que de verdad ahorra tiempo | Lo probé en la preparación: lee bien la estructura pero inventa sensibilidades, y nadie revisa lo que saca |
+| Que un modelo de visión lea el boceto y lo dé todo hecho | Es lo que de verdad ahorra tiempo | Lo probé en la preparación: lee bien la estructura pero inventa sensibilidades, y nadie revisa lo que saca. Al final la foto sí entra, pero leída por dos modelos y revisada por el agente (apartado 10) |
 | **Un agente que revisa lo leído (elegida)** | Los tres pilares hacen falta y el fallo del modelo no llega al plano | Más piezas que montar y que medir |
 
 Me quedo con el agente porque es un problema real que conozco, tengo datos propios de verdad (532 planos unifilares en PDF de 207 obras) y encaja con los tres pilares: el RAG tiene sentido (archivo de planos y normativa), el LLM hace falta para entender texto libre y las preguntas del técnico, y el ML sale del propio archivo (deducir el tipo de cuadro y estimar el interruptor general). Además es la pieza que le falta al modelo de visión: alguien que compruebe lo que ha leído.
@@ -175,9 +175,57 @@ La regla «el IGA tiene que ser de 25 A como mínimo» de la tarea anterior es d
 
 Cada respuesta dice de dónde sale («Fuente: modelo de regresión (Lineal)», «Fuentes: [1] 02_itc_bt_24_diferenciales.md, …»). La web enseña qué herramientas ha usado en cada conversación.
 
-## 10. Límites que conozco
+## 10. La foto del boceto: un lector y un revisor
 
-- La lectura del boceto (el modelo de visión) no es parte de este trabajo: el agente empieza en el texto. En la preparación del proyecto qwen3.5:4b leía bien la estructura pero inventaba sensibilidades.
+**El problema**: el agente empezaba en el texto, así que alguien tenía que teclear el boceto. El técnico no tiene ese tiempo. Hacía falta que valiera la foto.
+
+**Lo que probé** (4 bocetos reales a mano, cada uno con su plano ya hecho en CAD como respuesta correcta; 37 calibres y 11 sensibilidades):
+
+| Opción | Resultado | Por qué no / por qué sí |
+|---|---|---|
+| gemma3:4b (el modelo del proyecto, también ve imágenes) | 13 de 37 calibres, inventa 10 | No vale |
+| glm-ocr y qwen3-vl:8b en Ollama | Leen los cuadros pequeños; el grande no (bucle repitiendo «2x10») | No valen para un cuadro general |
+| Un lector y un modelo «juez» que ve la foto y corrige la lectura | Arregla rótulos, pero quitó 2 calibres que estaban bien | Un juez también se equivoca y no deja rastro |
+| Dos lectores por separado (Qwen 4 y Gemini Flash Lite), comparar por código y un juez para las dudas | 47 de 48 datos firmes, ninguno falso, 0 dudas | Acierta más, pero son tres modelos y el lector de la nube no lee igual dos veces |
+| **Un lector (Qwen 4) y un modelo de decisión que revisa cada dato (elegida)** | 44 de 48 datos firmes, ninguno falso, 3 dudas | Dos modelos, cada uno a lo suyo: uno lee y otro comprueba. Lo que no confirma es duda |
+
+**Cómo queda** (`vision.py`, `revisar`): la foto la lee un solo modelo, Qwen 4 de 35B en local (LM Studio), y Gemini Decisions (`gemini-decision-2`), un modelo de decisión que no escribe, revisa cada dato sobre la foto con una pregunta cerrada (el valor leído y los calibres vecinos como opciones). Con 0,9 o más: confirma (firme), dice que no está (se quita) o contradice (duda; solo corrige el interruptor general, que es único). Si deja dudas, Qwen 4 vuelve a leer despacio y se revisa otra vez. El revisor también elige el giro de la hoja. Elegí esto frente a los dos lectores por simplicidad, sabiendo que pierde 3 datos firmes. Una corrección del revisor resultó falsa con 0,96 (cinco rótulos «Alumbrado…» en el mismo cuadro): por eso contradecir no es corregir.
+
+**Cómo era con dos lectores** (sigue en el código, `VISION_SEGUNDO_LECTOR=1`): la foto la leen dos modelos sin verse, Qwen 4 de 35B en local (LM Studio) y Gemini Flash Lite en la nube, y los dos devuelven el mismo formato de líneas que ya leía el agente. El código empareja los diferenciales por los circuitos que tienen debajo y los circuitos por su rótulo. Dato en el que coinciden: firme. En los calibres, si no coinciden vale el del lector local cuando lo ve claro (medido: era casi siempre la nube la que fallaba). Lo que solo ve un lector es siempre duda. En la sensibilidad de un diferencial y en el interruptor general, que es lo delicado, hacen falta los dos: si no coinciden se marca con `?` y entra por el camino de las dudas que ya existía (el archivo dice lo habitual, la regresión estima el IGA y, si no, se pregunta al técnico).
+
+Es la misma decisión del apartado 2 llevada a la lectura: **ningún modelo decide**. Y el resto del agente no cambia, porque lo que sale es el texto de siempre.
+
+**Detalles que salieron midiendo**:
+- Al lector de la nube le da igual cómo esté girada la hoja; al local no. El local hace un pase rápido sin pensar de los cuatro giros y se queda con el que más se parece a la otra lectura.
+- El local pensando lee mejor la letra pero tarda y a veces gasta toda la respuesta en pensar. Por eso solo mira con cuidado cuando el pase rápido no coincide con la nube.
+- Preguntarle a un modelo «¿cuántos grados está girada?» no sirve: contesta siempre lo mismo.
+- En paralelo LM Studio reparte el contexto entre peticiones y la imagen no cabe: los pases van de uno en uno.
+- Si falta un lector (sin internet o LM Studio apagado) se sigue con el otro y se avisa. Con `VISION_NUBE=0` la foto no sale del ordenador.
+
+Resultado en `docs/medicion.md`, apartado 9.
+
+### Un modelo de decisión como juez de las dudas
+
+Los dos lectores son modelos que generan texto. Para las dudas que dejan uso un tercer modelo de otro tipo: Gemini Decisions (`gemini-decision-2`), un modelo de decisión. No genera: elige entre opciones cerradas y da una probabilidad calibrada. Encaja con la pregunta que queda al final («¿pone 4x25 o 4x32?»), contesta en menos de un segundo y cuesta muy poco porque no hay tokens de salida.
+
+| Alternativa | Por qué no |
+|---|---|
+| Preguntar la duda a un LLM grande | Más lento y caro, y su «estoy seguro» no es una probabilidad que se pueda cortar con un umbral |
+| Que el juez lo lea todo él solo | Es un modelo de elegir, no de leer: necesita que alguien le dé las opciones, y esas salen de los dos lectores |
+| **Juez solo para las dudas de calibre, con umbral 0,9 (elegida)** | Si no llega al umbral, la duda sigue y la pregunta el agente. La sensibilidad (30 o 300 mA) no se le pregunta |
+
+Se apaga con `VISION_JUEZ=0`; si no contesta, el sistema sigue igual, con las dudas.
+
+### El modelo de texto: el de clase por defecto, Qwen 4 si hay gráfica
+
+Primero probé a quitar el segundo lector preguntando al modelo de decisión cada dato con sí o no: 8 dudas de 44. Dándole opciones (el valor leído y los vecinos) bajan a 3 de 47, y con eso me quedé.
+
+El texto (dictado a JSON, nota, normativa, enrutado) lo hace por defecto gemma3:4b en Ollama: es el de clase y cabe en 6 GB. Medí también el Qwen 4 de 35B que ya uso para la foto: 8 de 8 dictados perfectos frente a 4 de 8, enrutado 100 % frente a 88 %, 6 de 6 trampas frente a 5, y la batería en 138 s frente a 661 (medición, apartado 10). No lo pongo por defecto porque necesita una gráfica de 16 GB y LM Studio, y quien corrija tiene que poder arrancarlo; se activa con `LLM_MODEL` en `.env`. Que el veredicto lo dé el código hace que el cambio de modelo no toque las reglas: los 12 escenarios pasan con los dos.
+
+
+## 11. Límites que conozco
+
+- La lectura de la foto está medida con solo 4 bocetos reales (apartado 10). El lector local tarda entre 20 segundos y 4 minutos y medio por foto, en el cuadro grande quedan 3 dudas de 36 datos, y el revisor se confunde cuando hay varios rótulos parecidos; el lector de la nube del montaje anterior no leía igual dos veces. Con la nube activada, la foto sale del ordenador.
 - El archivo hereda los fallos del lector de planos (78 % de rótulos iguales): hay rótulos raros como «secundario Cuadro».
 - El clasificador confunde comunes y generales (9 de 26 comunes de test salen generales): hay cuadros mixtos de verdad.
 - La memoria de la conversación está en RAM: se pierde al reiniciar la web.
