@@ -13,7 +13,7 @@
    DELETE /api/cuadros/<id>          borrar          (SQLite + borrar de Qdrant)
    GET    /api/buscar?q=&tipo=       cuadros por significado        (Qdrant)
    GET    /api/rotulo?q=&tipo=       rótulos del archivo parecidos  (Qdrant)
-   GET    /api/normativa?q=          pregunta a la base de conocimiento (Qdrant + gemma3)
+   GET    /api/normativa?q=          pregunta a la base de conocimiento (Qdrant + el LLM)
    POST   /api/agente                conversar con el agente
    POST   /api/agente/foto           la foto del boceto: la lee un modelo y otro revisa cada dato
    POST   /api/agente/guardar        guardar el cuadro revisado  (SQLite + Qdrant)

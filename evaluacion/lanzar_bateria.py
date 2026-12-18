@@ -7,13 +7,13 @@
  temperatura 0 y semilla 42, y guarda el detalle y el resumen:
 
    1. RAG de normativa   26 preguntas con respuesta + 6 trampa
-                         recuperación (acierto@1, @3, MRR) y respuesta de gemma3
+                         recuperación (acierto@1, @3, MRR) y respuesta del LLM
    2. Rótulos            47 rótulos leídos contra el archivo (Qdrant)
    3. Enrutado           25 preguntas del técnico -> herramienta elegida
    4. Escenarios         12 conversaciones: típicas, sin contexto, malintencionada,
                          ambigua y casos límite de los modelos de ML
 
- Antes:   python seed.py   (y Ollama arrancado con gemma3:4b y bge-m3)
+ Antes:   python seed.py   (LM Studio con Qwen 4 y Ollama con bge-m3)
  Uso:     python -m evaluacion.lanzar_bateria
  Salida:  evaluacion/resultados/bateria.json  (todo)
           evaluacion/resultados/bateria.md    (resumen y fallos)

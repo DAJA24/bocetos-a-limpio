@@ -118,7 +118,8 @@ Todo con temperatura 0 y semilla 42 (`config.py`). Mis resultados están en `ml/
 | Embeddings y umbral de rótulos | `python -m evaluacion.comparar_rotulos` | 2 min |
 | Troceo de la normativa | `python -m evaluacion.comparar_troceo` | 10 min |
 | **Batería completa** | `python -m evaluacion.lanzar_bateria` | 10 min |
-| Experimentos de prompting | `python -m evaluacion.experimentos_prompting` | 30 min |
+| Experimentos de prompting (con `LLM_MODEL=gemma3:4b`) | `python -m evaluacion.experimentos_prompting` | 30 min |
+| Lectura de la foto (necesita las fotos, que no se suben) | `python -m evaluacion.medir_revisor` | 3 min |
 | Pruebas de la lectura de la foto | `python -m unittest tests.test_vision` | 1 s |
 
 Los scripts de `evaluacion/` y `seed.py` se lanzan de uno en uno y con la web parada: en modo local solo un proceso puede abrir la carpeta de Qdrant.

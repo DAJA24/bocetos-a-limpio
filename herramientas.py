@@ -7,7 +7,7 @@
 
    tipo_de_cuadro        modelo de CLASIFICACIÓN (ml/modelos/tipo.joblib)
    estimar_iga           modelo de REGRESIÓN (ml/modelos/iga.joblib)
-   consultar_normativa   RAG sobre la base de conocimiento (Qdrant + gemma3)
+   consultar_normativa   RAG sobre la base de conocimiento (Qdrant + el LLM)
    cuadros_parecidos     RAG sobre el archivo de cuadros (Qdrant)
    como_va_en_el_archivo dato exacto del archivo (SQL)
 
