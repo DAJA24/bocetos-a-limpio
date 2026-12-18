@@ -188,6 +188,28 @@ class Abrir(unittest.TestCase):
         otro = cuadro("DIF 2x25 A 30 mA\n- 2x10 A Puerta\nDIF 2x25 A 30 mA\n- 2x10 A Reloj")
         self.assertIn("?", vision.comparar(uno, otro)[0])
 
+    def test_el_juez_solo_recibe_dudas_de_calibre_y_nunca_la_sensibilidad(self):
+        uno = cuadro("IGA: 4x25 A\nDIF 2x40 A 30 mA\n- 2x10 A Reloj\n- 2x16 A Garaje")
+        otro = cuadro("IGA: 4x32 A\nDIF 2x40 A 300 mA\n- 2x10 A Reloj")
+        texto, _ = vision.comparar(uno, otro)
+        preguntas = vision.preguntas_al_juez(texto, uno, otro)
+        tipos = sorted(p["type"] for p in preguntas.values())
+        self.assertEqual(tipos, ["choice", "noul"])                       # el IGA y el circuito que solo ve uno
+        self.assertFalse(any("mA" in p["instructions"] or "sensibilidad" in p["instructions"] for p in preguntas.values()))
+
+    def test_el_juez_solo_resuelve_si_esta_muy_seguro(self):
+        uno, otro = cuadro("IGA: 4x25 A\nDIF 2x40 A 30 mA\n- 2x10 A Reloj"), cuadro("IGA: 4x32 A\nDIF 2x40 A 30 mA\n- 2x10 A Reloj")
+        texto, _ = vision.comparar(uno, otro)
+        viejo, clave = vision._post, vision.config.GEMINI_API_KEY
+        vision.config.GEMINI_API_KEY = "x"
+        try:
+            vision._post = lambda *a, **k: {"answers": {"l0": {"choice": "4x32", "confidence": 0.97}}}
+            self.assertIn("IGA: 4x32 A", vision.juzgar("", texto, uno, otro)[0])
+            vision._post = lambda *a, **k: {"answers": {"l0": {"choice": "4x32", "confidence": 0.6}}}
+            self.assertEqual(vision.juzgar("", texto, uno, otro), (texto, []))
+        finally:
+            vision._post, vision.config.GEMINI_API_KEY = viejo, clave
+
 
 class Material(unittest.TestCase):
     def test_lista_material_agrupa_y_cuenta(self):

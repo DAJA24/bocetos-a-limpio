@@ -85,3 +85,9 @@ PORT = int(os.getenv("PORT", "8000"))
 
 # El motor de planos de la oficina (otro proyecto). Si no está, la app no ofrece el plano.
 PLANOS_DIR = os.path.expanduser(os.getenv("PLANOS_DIR", "~/proyectos/planos"))
+
+# El juez de las dudas: Gemini Decisions, un modelo de decisión (no genera texto: elige entre opciones
+# y da una probabilidad calibrada). Mira la foto y resuelve una duda solo si está muy seguro.
+VISION_JUEZ = os.getenv("VISION_JUEZ", "1") == "1"
+VISION_JUEZ_MODEL = os.getenv("VISION_JUEZ_MODEL", "gemini-decision-2")
+VISION_JUEZ_UMBRAL = float(os.getenv("VISION_JUEZ_UMBRAL", "0.9"))

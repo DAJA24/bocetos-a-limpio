@@ -36,6 +36,7 @@ flowchart LR
 7. **Preguntas**: después, cada pregunta del técnico se enruta a una herramienta (normativa, IGA, tipo, archivo, cuadros parecidos, la revisión o fuera de tema) con salida estructurada y se contesta citando la fuente.
 8. **Guardar**: sin errores, el cuadro va a SQLite y a Qdrant.
 9. **Datos**: la ficha de cada cuadro da su lista de material (CSV) y sus datos (JSON), para el presupuesto, el pedido o el programa de planos.
+   La foto la leen dos modelos (Qwen 4 local y Gemini) y se comparan; las dudas de calibre que quedan las juzga un modelo de decisión, Gemini Decisions, mirando la foto (`vision.juzgar`).
 10. **Plano**: si el motor de planos de la oficina está en el ordenador (`PLANOS_DIR`), la ficha enseña el unifilar dibujado con esos datos. Lo dibuja ese motor, sin modelo; aquí solo se le pasan los datos (`plano.py`).
 
 ## Montarlo desde cero

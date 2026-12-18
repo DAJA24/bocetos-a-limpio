@@ -436,6 +436,79 @@ def comparar(a: dict | None, b: dict | None, manda_a: bool = False) -> tuple[str
 # ---------------------------------------------------------------------------
 # 5. EL GIRO DE LA HOJA
 # ---------------------------------------------------------------------------
+def _calibres_de(cuadro: dict, rotulo: str) -> list:
+    return [c["calibre"] for c, _ in _todos(cuadro) if parecido(c["leido"], rotulo) >= 0.8]
+
+
+def preguntas_al_juez(texto: str, a: dict, b: dict) -> dict:
+    """Una pregunta cerrada por cada duda que el juez puede resolver: {nº de línea: pregunta}.
+    Solo calibres (interruptor general y circuitos). La sensibilidad de un diferencial
+    no se le pregunta: sigue necesitando que coincidan los dos lectores."""
+    preguntas = {}
+    for n, linea in enumerate(texto.split("\n")):
+        if "?" not in linea:
+            continue
+        if linea.startswith("IGA"):
+            opciones = sorted({x for x in (a["iga"], b["iga"]) if x})
+            if len(opciones) == 2:
+                preguntas[n] = {"type": "choice", "instructions": "En la cabecera del esquema, ¿qué calibre tiene escrito "
+                                "el interruptor general (el primero, arriba, del que cuelga todo)?",
+                                "criteria": {**{o[:-2]: f"pone {o[:-2]}" for o in opciones},
+                                             "otro": "pone otra cosa o no se lee"}}
+            continue
+        circuito = re.fullmatch(r"- (\d+x\d+)\?? A (.+)", linea)
+        if not circuito:
+            continue
+        rotulo = circuito.group(2).strip()
+        de_a, de_b = _calibres_de(a, rotulo), _calibres_de(b, rotulo)
+        opciones = sorted(set(de_a + de_b))
+        if len(opciones) >= 2:
+            preguntas[n] = {"type": "choice", "instructions": f"¿Qué calibre tiene escrito el magnetotérmico del circuito "
+                            f"rotulado «{rotulo}»?",
+                            "criteria": {**{o[:-2]: f"pone {o[:-2]}" for o in opciones},
+                                         "otro": "pone otra cosa o no se lee"}}
+        elif len(opciones) == 1 and not (de_a and de_b):          # solo lo ve un lector: ¿está de verdad?
+            preguntas[n] = {"type": "noul", "instructions": f"¿Hay en el boceto un circuito rotulado «{rotulo}» "
+                            f"con un magnetotérmico de {opciones[0][:-2]}?"}
+    return preguntas
+
+
+def juzgar(foto_b64: str, texto: str, a: dict, b: dict) -> tuple[str, list]:
+    """El tercer modelo. Las dudas que dejan los dos lectores se las pregunta a un
+    modelo de decisión (Gemini Decisions) enseñándole la foto: no escribe, elige
+    entre las opciones y da una probabilidad. Una duda se da por resuelta solo si
+    esa probabilidad pasa el umbral; si no, se queda como duda para el técnico.
+    Devuelve (texto, notas de lo resuelto). Si el juez no contesta, no cambia nada."""
+    preguntas = preguntas_al_juez(texto, a, b)
+    if not preguntas or not config.VISION_JUEZ or not nube_activa():
+        return texto, []
+    cuerpo = {"model": config.VISION_JUEZ_MODEL,
+              "input": [{"type": "text", "text": "Foto de un boceto a mano del esquema unifilar de un cuadro eléctrico."},
+                        {"type": "image", "data": foto_b64, "mime_type": "image/jpeg"}],
+              "questions": {f"l{n}": p for n, p in preguntas.items()}}
+    try:
+        respuestas = _post("https://generativelanguage.googleapis.com/v1beta/decisions", cuerpo,
+                           {"x-goog-api-key": config.GEMINI_API_KEY.strip()}, config.VISION_NUBE_ESPERA).get("answers", {})
+    except (OSError, http.client.HTTPException, ValueError) as error:
+        log.warning("el juez no contesta: %s %s", type(error).__name__, getattr(error, "code", ""))
+        return texto, []
+    lineas, resueltas = texto.split("\n"), []
+    for n, pregunta in preguntas.items():
+        r = respuestas.get(f"l{n}") or {}
+        if pregunta["type"] == "choice":
+            elegido, seguro = r.get("choice"), r.get("confidence", 0)
+            if elegido in (None, "otro") or seguro < config.VISION_JUEZ_UMBRAL:
+                continue
+            lineas[n] = re.sub(r"\d+x\d+\?? A", f"{elegido} A", lineas[n], count=1)
+        else:
+            seguro = r.get("noul", 0)
+            if seguro < config.VISION_JUEZ_UMBRAL:
+                continue
+            lineas[n] = lineas[n].replace("? A", " A", 1)
+        resueltas.append(f"juez: «{lineas[n].lstrip('- ')}» ({seguro:.0%} de seguridad)")
+    return "\n".join(lineas), resueltas
+
+
 def _datos(cuadro: dict | None) -> int:
     if not cuadro:
         return 0
@@ -548,7 +621,9 @@ def _leer_foto(imagen: Image.Image, giro: int | None) -> dict:
     if nube and local:
         # el local es el lector de referencia: en la medición leyó mejor (36 de 37 calibres, ninguno falso)
         texto, cuenta = comparar(local, nube, manda_a=config.VISION_MANDA_LOCAL)
-        resultado.update(texto=texto, **cuenta)
+        texto, juez = juzgar(a_base64(imagen, giro), texto, local, nube)     # las dudas, al modelo de decisión
+        resultado.update(texto=texto, **cuenta, juez=len(juez))
+        resultado["notas"] = juez + resultado["notas"]
     elif nube or local:
         solo = nube or local
         resultado["texto"] = cuadro_a_texto(solo)
@@ -588,12 +663,15 @@ def resumen(resultado: dict) -> str:
         quien = "el modelo de la nube" if resultado["lectores"] == ["nube"] else "el modelo local"
         return f"La foto la ha leído solo {quien} ({resultado['datos']} datos): revísala con más cuidado."
     local = resultado.get("local", 0)
-    dudas = resultado["datos"] - resultado["iguales"] - local
+    juez = resultado.get("juez", 0)
+    dudas = resultado["datos"] - resultado["iguales"] - local - juez
     frase = (f"La foto la han leído dos modelos por separado: coinciden en {resultado['iguales']} "
              f"de {resultado['datos']} datos.")
     if local:
         frase += f" En {local} calibres no coinciden y me quedo con el modelo local."
-    if dudas:
+    if juez:
+        frase += f" {juez} duda(s) las ha resuelto el modelo de decisión mirando la foto."
+    if dudas > 0:
         frase += f" {dudas} quedan como duda y te los pregunto."
     if resultado["notas"]:
         frase += "\n" + "\n".join(f"- {n}" for n in resultado["notas"][:8])

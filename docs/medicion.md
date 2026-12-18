@@ -322,6 +322,7 @@ La primera vez que lancé los experimentos, dos llamadas de las versiones A y B 
 | Lector local solo (Qwen 4 35B) | 36/37 | 0 | 11/11 | 0 | - |
 | Comparados, cualquier desacuerdo es duda | 34/37 | 0 | 11/11 | 0 | 3 |
 | **Comparados, en los calibres manda el local (lo que usa el agente)** | 35/37 | **0** | 11/11 | **0** | 2 |
+| **Lo anterior + el juez (Gemini Decisions) para las dudas** | 36/37 | **0** | 11/11 | **0** | 1 |
 
 Cómo leerlo: comparados quedan 35 de 37 calibres y las 11 sensibilidades como firmes, **ningún dato falso como firme** y 2 dudas de 48 datos, que resuelve el agente con el archivo, la regresión o preguntando. El lector de la nube, solo, cuela un calibre falso. La regla: lo que coincide es firme; en el calibre de algo que ven los dos, si no coinciden vale el del local cuando lo ve claro; la sensibilidad de un diferencial y el interruptor general necesitan a los dos; y lo que solo ve un lector es siempre duda.
 
@@ -329,6 +330,7 @@ Lo que más bajó las dudas no fue esa regla (quita 1 de 3), sino dos cosas del 
 
 - **Emparejar bien.** Cada lector agrupa los circuitos bajo los diferenciales a su manera, y al principio eso contaba como desacuerdo (25 dudas). Ahora dos diferenciales son el mismo solo si comparten circuitos, y un circuito que los dos ven bajo diferenciales distintos se casa una vez; si esos diferenciales tienen distinta sensibilidad, queda como duda.
 - **Un aparato leído sin su rótulo.** En el boceto más pequeño el lector local leyó el magnetotérmico pero no su rótulo; sin rótulo no había con qué emparejarlo y el diferencial salía repetido, todo en duda (6 de las 8 dudas que quedaban). Ahora, si en el otro lector hay un único sitio donde encaja, toma ese rótulo y se avisa. Esta última cifra está recalculada con las mismas lecturas guardadas, sin volver a leer las fotos.
+- **Un juez para las dudas: Gemini Decisions.** No es un LLM: es un modelo de decisión (los llamados System One, como Jev). No escribe texto; recibe la foto y una pregunta cerrada (¿4x25 o 4x32?) y devuelve la opción y una probabilidad calibrada, en menos de un segundo y sin tokens de salida. Solo se le preguntan dudas de calibre, y solo se acepta su respuesta si la probabilidad pasa de 0,9. La sensibilidad de un diferencial no se le pregunta nunca. En los 4 bocetos había 2 dudas: resolvió bien la del interruptor general (4x32, como en el plano, con 0,99) y dejó la otra como duda. Medido con las lecturas guardadas de los dos lectores y las fotos reales.
 - **Pedir otra lectura a la nube cuando sale sin estructura.** El lector de la nube no lee igual dos veces: a veces escribe los diferenciales como si fueran circuitos. Sin tratarlo, una pasada dejó 31 dudas (ninguna falsa: la comparación lo paró). Ahora el código lo detecta (circuitos sin rótulo) y pide otra lectura, hasta tres.
 
 Variación entre pasadas con las mismas fotos: el local fue estable (36 de 37 y 11 de 11 en todas); la nube acertó entre 27 y 36 calibres. En ninguna pasada un dato falso quedó como firme.
