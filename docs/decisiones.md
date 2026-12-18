@@ -186,7 +186,7 @@ Cada respuesta dice de dónde sale («Fuente: modelo de regresión (Lineal)», �
 | gemma3:4b (el modelo del proyecto, también ve imágenes) | 13 de 37 calibres, inventa 10 | No vale |
 | glm-ocr y qwen3-vl:8b en Ollama | Leen los cuadros pequeños; el grande no (bucle repitiendo «2x10») | No valen para un cuadro general |
 | Un lector y un modelo «juez» que ve la foto y corrige la lectura | Arregla rótulos, pero quitó 2 calibres que estaban bien | Un juez también se equivoca y no deja rastro |
-| **Dos lectores por separado y comparar por código (elegida)** | 36 de 37 calibres firmes, ninguno falso, 1 duda (con el juez) | Lo delicado que no coincide se convierte en duda |
+| **Dos lectores por separado y comparar por código (elegida)** | 36 de 37 calibres firmes, ninguno falso, 0 dudas (con el juez) | Lo delicado que no coincide se convierte en duda |
 
 **Cómo queda** (`vision.py`): la foto la leen dos modelos sin verse, Qwen 4 de 35B en local (LM Studio) y Gemini Flash Lite en la nube, y los dos devuelven el mismo formato de líneas que ya leía el agente. El código empareja los diferenciales por los circuitos que tienen debajo y los circuitos por su rótulo. Dato en el que coinciden: firme. En los calibres, si no coinciden vale el del lector local cuando lo ve claro (medido: era casi siempre la nube la que fallaba). Lo que solo ve un lector es siempre duda. En la sensibilidad de un diferencial y en el interruptor general, que es lo delicado, hacen falta los dos: si no coinciden se marca con `?` y entra por el camino de las dudas que ya existía (el archivo dice lo habitual, la regresión estima el IGA y, si no, se pregunta al técnico).
 

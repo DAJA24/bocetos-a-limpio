@@ -210,6 +210,21 @@ class Abrir(unittest.TestCase):
         finally:
             vision._post, vision.config.GEMINI_API_KEY = viejo, clave
 
+    def test_el_juez_quita_lo_que_solo_ve_un_lector_si_esta_seguro_de_que_no_esta(self):
+        uno, otro = cuadro("DIF 2x40 A 30 mA\n- 2x10 A Reloj\n- 2x16 A Garaje"), cuadro("DIF 2x40 A 30 mA\n- 2x10 A Reloj")
+        texto, _ = vision.comparar(uno, otro)
+        viejo, clave = vision._post, vision.config.GEMINI_API_KEY
+        vision.config.GEMINI_API_KEY = "x"
+        try:
+            vision._post = lambda *a, **k: {"answers": {"l2": {"noul": 0.03}}}
+            nuevo, notas = vision.juzgar("", texto, uno, otro)
+            self.assertNotIn("Garaje", nuevo)
+            self.assertIn("no está en el boceto", notas[0])
+            vision._post = lambda *a, **k: {"answers": {"l2": {"noul": 0.4}}}
+            self.assertEqual(vision.juzgar("", texto, uno, otro)[0], texto)       # ni sí ni no: sigue la duda
+        finally:
+            vision._post, vision.config.GEMINI_API_KEY = viejo, clave
+
 
 class Material(unittest.TestCase):
     def test_lista_material_agrupa_y_cuenta(self):

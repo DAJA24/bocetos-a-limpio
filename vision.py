@@ -501,12 +501,19 @@ def juzgar(foto_b64: str, texto: str, a: dict, b: dict) -> tuple[str, list]:
                 continue
             lineas[n] = re.sub(r"\d+x\d+\?? A", f"{elegido} A", lineas[n], count=1)
         else:
-            seguro = r.get("noul", 0)
-            if seguro < config.VISION_JUEZ_UMBRAL:
+            si = r.get("noul", 0.5)
+            if 1 - si >= config.VISION_JUEZ_UMBRAL:
+                # el juez está seguro de que NO está: lo vio un solo lector y la foto no lo confirma
+                resueltas.append(f"juez: «{lineas[n].lstrip('- ').replace('? A', ' A')}» no está en el boceto "
+                                 f"({1 - si:.0%} de seguridad): no se apunta")
+                lineas[n] = None
                 continue
+            if si < config.VISION_JUEZ_UMBRAL:
+                continue
+            seguro = si
             lineas[n] = lineas[n].replace("? A", " A", 1)
         resueltas.append(f"juez: «{lineas[n].lstrip('- ')}» ({seguro:.0%} de seguridad)")
-    return "\n".join(lineas), resueltas
+    return "\n".join(l for l in lineas if l is not None), resueltas
 
 
 def _datos(cuadro: dict | None) -> int:
