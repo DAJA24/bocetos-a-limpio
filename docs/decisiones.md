@@ -186,7 +186,7 @@ Cada respuesta dice de dónde sale («Fuente: modelo de regresión (Lineal)», �
 | gemma3:4b (el modelo del proyecto, también ve imágenes) | 13 de 37 calibres, inventa 10 | No vale |
 | glm-ocr y qwen3-vl:8b en Ollama | Leen los cuadros pequeños; el grande no (bucle repitiendo «2x10») | No valen para un cuadro general |
 | Un lector y un modelo «juez» que ve la foto y corrige la lectura | Arregla rótulos, pero quitó 2 calibres que estaban bien | Un juez también se equivoca y no deja rastro |
-| **Dos lectores por separado y comparar por código (elegida)** | 31 de 37 calibres firmes, ninguno falso, 11 dudas | Lo delicado que no coincide se convierte en duda |
+| **Dos lectores por separado y comparar por código (elegida)** | 33 de 37 calibres firmes, ninguno falso, 8 dudas | Lo delicado que no coincide se convierte en duda |
 
 **Cómo queda** (`vision.py`): la foto la leen dos modelos sin verse, Qwen 4 de 35B en local (LM Studio) y Gemini Flash Lite en la nube, y los dos devuelven el mismo formato de líneas que ya leía el agente. El código empareja los diferenciales por los circuitos que tienen debajo y los circuitos por su rótulo. Dato en el que coinciden: firme. En los calibres, si no coinciden vale el del lector local cuando lo ve claro (medido: era casi siempre la nube la que fallaba). Lo que solo ve un lector es siempre duda. En la sensibilidad de un diferencial y en el interruptor general, que es lo delicado, hacen falta los dos: si no coinciden se marca con `?` y entra por el camino de las dudas que ya existía (el archivo dice lo habitual, la regresión estima el IGA y, si no, se pregunta al técnico).
 
@@ -203,7 +203,7 @@ Resultado en `docs/medicion.md`, apartado 9.
 
 ## 11. Límites que conozco
 
-- La lectura de la foto está medida con solo 4 bocetos reales (apartado 10). El lector local tarda entre 20 segundos y 4 minutos y medio por foto, en un cuadro grande todavía quedan unas 5 dudas de 36 datos, y el lector de la nube no lee igual dos veces. Con la nube activada, la foto sale del ordenador.
+- La lectura de la foto está medida con solo 4 bocetos reales (apartado 10). El lector local tarda entre 20 segundos y 4 minutos y medio por foto, en un cuadro grande todavía quedan 2 dudas de 36 datos, y el lector de la nube no lee igual dos veces. Con la nube activada, la foto sale del ordenador.
 - El archivo hereda los fallos del lector de planos (78 % de rótulos iguales): hay rótulos raros como «secundario Cuadro».
 - El clasificador confunde comunes y generales (9 de 26 comunes de test salen generales): hay cuadros mixtos de verdad.
 - La memoria de la conversación está en RAM: se pierde al reiniciar la web.

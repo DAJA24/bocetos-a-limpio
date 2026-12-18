@@ -128,6 +128,10 @@ class Comparar(unittest.TestCase):
         texto, _ = vision.comparar(cuadro(a), cuadro(b), manda_a=True)
         self.assertEqual(texto.count("Reserva"), 2)
 
+    def test_huecos_cuenta_los_circuitos_sin_rotulo(self):
+        self.assertEqual(vision._huecos(cuadro("IGA: 4x40 A\nDIF 2x40 A 30 mA\n- 2x25 A \n- 2x10 A Luz")), 1)
+        self.assertEqual(vision._huecos(cuadro(A)), 0)
+
     def test_iga_que_solo_ve_uno(self):
         texto, _ = vision.comparar(cuadro(A), cuadro(A.replace("IGA: 4x40 A\n", "")))
         self.assertIn("IGA: 4x40? A", texto)

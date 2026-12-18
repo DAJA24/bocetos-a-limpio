@@ -18,14 +18,14 @@ En «comparados» solo cuentan los datos firmes (sin `?`); lo dudoso lo pregunta
 | 3 | local | 3/3 | 0 | 1/1 | 0 | - |
 | 3 | estrictos | 3/3 | 0 | 1/1 | 0 | 0 |
 | 3 | comparados | 3/3 | 0 | 1/1 | 0 | 0 |
-| 4 | nube | 25/28 | 0 | 6/8 | 0 | - |
+| 4 | nube | 27/28 | 1 | 8/8 | 0 | - |
 | 4 | local | 27/28 | 0 | 8/8 | 0 | - |
-| 4 | estrictos | 23/28 | 0 | 6/8 | 0 | 6 |
-| 4 | comparados | 24/28 | 0 | 6/8 | 0 | 5 |
+| 4 | estrictos | 25/28 | 0 | 8/8 | 0 | 3 |
+| 4 | comparados | 26/28 | 0 | 8/8 | 0 | 2 |
 
 | Total | Calibres bien | Calibres de más | mA bien | mA de más | Dudas |
 |---|---|---|---|---|---|
-| nube | 34/37 | 0 | 9/11 | 0 | - |
+| nube | 36/37 | 1 | 11/11 | 0 | - |
 | local | 36/37 | 0 | 11/11 | 0 | - |
-| estrictos | 30/37 | 0 | 8/11 | 0 | 12 |
-| comparados | 31/37 | 0 | 8/11 | 0 | 11 |
+| estrictos | 32/37 | 0 | 10/11 | 0 | 9 |
+| comparados | 33/37 | 0 | 10/11 | 0 | 8 |

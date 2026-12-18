@@ -434,6 +434,29 @@ def _leer_como_cuadro(lector, imagen, giro):
     return cuadro, texto
 
 
+def _huecos(cuadro: dict | None) -> int:
+    """Circuitos sin rótulo. El lector de la nube a veces escribe un diferencial como
+    si fuera un circuito («- 2x25 A» a secas): la lectura pierde la estructura."""
+    if not cuadro:
+        return 99
+    return sum(1 for c, _ in _todos(cuadro) if not _clave(c["leido"])) + len(cuadro.get("no_entendidas", []))
+
+
+def leer_nube_cuadro(imagen, giro: int = 0, intentos: int = 3) -> dict | None:
+    """La nube no lee igual dos veces. Si una lectura sale sin estructura (circuitos
+    sin rótulo) se pide otra, hasta tres, y se queda la que menos huecos tenga."""
+    mejor = None
+    for _ in range(intentos):
+        cuadro = _leer_como_cuadro(leer_nube, imagen, giro)[0]
+        if cuadro is None and "leer_nube" in FALLOS:
+            break                                   # no contesta: no insistir
+        if _huecos(cuadro) < _huecos(mejor):
+            mejor = cuadro
+        if _huecos(mejor) == 0:
+            break
+    return mejor
+
+
 def _coinciden(a: dict | None, b: dict | None) -> int:
     """Cuántos calibres y sensibilidades tienen en común dos lecturas (sin mirar el orden)."""
     def valores(cuadro):
@@ -477,7 +500,7 @@ def leer_foto(datos: bytes, giro: int | None = None) -> dict:
 
 def _leer_foto(imagen: Image.Image, giro: int | None) -> dict:
     FALLOS.clear()
-    nube = _leer_como_cuadro(leer_nube, imagen, giro or 0)[0] if nube_activa() else None
+    nube = leer_nube_cuadro(imagen, giro or 0) if nube_activa() else None
     local = None
     if config.VISION_LOCAL:
         if giro is None:

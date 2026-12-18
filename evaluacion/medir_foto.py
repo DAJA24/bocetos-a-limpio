@@ -67,14 +67,14 @@ def aciertos(reales: list, leidos: list) -> tuple[int, int]:
 def medir():
     with open(os.path.join(AQUI, "fotos_prueba.local.json"), encoding="utf-8") as f:
         parejas = json.load(f)
-    filas, total = [], {}
+    filas, total, detalle = [], {}, []
     for n, (foto, pdf) in enumerate(parejas.items(), 1):
         with open(os.path.join(config.FOTOS_PRUEBA, foto), "rb") as f:
             imagen = vision.abrir(f.read())
         vision.FALLOS.clear()
         real_cal, real_ma = verdad(os.path.join(config.FOTOS_PRUEBA, pdf))
         t0 = time.time()
-        nube, _ = vision._leer_como_cuadro(vision.leer_nube, imagen, 0)
+        nube = vision.leer_nube_cuadro(imagen, 0)
         t_nube = time.time() - t0
         t0 = time.time()
         giro, rapido = vision.elegir_giro(imagen, nube)
@@ -100,6 +100,9 @@ def medir():
                 t[i] += v
             filas.append(f"| {n} | {nombre} | {bien_c}/{len(real_cal)} | {mal_c} | {bien_m}/{len(real_ma)} | {mal_m} | "
                          f"{dudas if firmes else '-'} |")
+        detalle.append({"foto": foto, "giro": giro, "textos": textos, "notas": notas,
+                        "real_calibres": real_cal, "real_ma": real_ma,
+                        "segundos": {"nube": round(t_nube), "local": round(t_local)}})
         print(f"boceto {n}: giro {giro}°, nube {t_nube:.0f} s, local {t_local:.0f} s (con los 4 giros), "
               f"{len(notas)} desacuerdos", flush=True)
     lineas = ["# Lectura de la foto: dos lectores y comparación", "",
@@ -114,6 +117,9 @@ def medir():
         f.write("\n".join(lineas) + "\n")
     print("\n".join(lineas[-len(total) - 2:]))
     print("->", salida)
+    # las lecturas completas, para enseñarlas: llevan rótulos de obras reales y no se suben
+    with open(os.path.join(AQUI, "foto_detalle.local.json"), "w", encoding="utf-8") as f:
+        json.dump(detalle, f, ensure_ascii=False, indent=1)
 
 
 if __name__ == "__main__":

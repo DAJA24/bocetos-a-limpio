@@ -318,22 +318,25 @@ La primera vez que lancé los experimentos, dos llamadas de las versiones A y B 
 
 | Quién | Calibres bien | Calibres falsos | mA bien | mA falsos | Dudas |
 |---|---|---|---|---|---|
-| Lector de la nube solo (Gemini Flash Lite) | 34/37 | 0 | 9/11 | 0 | - |
+| Lector de la nube solo (Gemini Flash Lite) | 36/37 | 1 | 11/11 | 0 | - |
 | Lector local solo (Qwen 4 35B) | 36/37 | 0 | 11/11 | 0 | - |
-| Comparados, cualquier desacuerdo es duda | 30/37 | 0 | 8/11 | 0 | 12 |
-| **Comparados, en los calibres manda el local (lo que usa el agente)** | 31/37 | **0** | 8/11 | **0** | 11 |
+| Comparados, cualquier desacuerdo es duda | 32/37 | 0 | 10/11 | 0 | 9 |
+| **Comparados, en los calibres manda el local (lo que usa el agente)** | 33/37 | **0** | 10/11 | **0** | 8 |
 
-Cómo leerlo: comparados quedan 31 de 37 calibres y 8 de 11 sensibilidades como firmes, **ningún dato falso como firme** y 11 dudas de 48 datos, que resuelve el agente con el archivo, la regresión o preguntando. La regla: lo que coincide es firme; en el calibre de algo que ven los dos, si no coinciden vale el del local cuando lo ve claro; la sensibilidad de un diferencial y el interruptor general necesitan a los dos; y lo que solo ve un lector es siempre duda.
+Cómo leerlo: comparados quedan 33 de 37 calibres y 10 de 11 sensibilidades como firmes, **ningún dato falso como firme** y 8 dudas de 48 datos, que resuelve el agente con el archivo, la regresión o preguntando. El lector de la nube, solo, cuela un calibre falso. La regla: lo que coincide es firme; en el calibre de algo que ven los dos, si no coinciden vale el del local cuando lo ve claro; la sensibilidad de un diferencial y el interruptor general necesitan a los dos; y lo que solo ve un lector es siempre duda.
 
-Lo que más bajó las dudas no fue esa regla (quita 1 de 12), sino emparejar bien: cada lector agrupa los circuitos bajo los diferenciales a su manera, y al principio eso contaba como desacuerdo (25 dudas). Ahora dos diferenciales son el mismo solo si comparten circuitos, y un circuito que los dos ven bajo diferenciales distintos se casa una vez; si esos diferenciales tienen distinta sensibilidad, queda como duda.
+Lo que más bajó las dudas no fue esa regla (quita 1 de 9), sino dos cosas del código:
 
-El lector de la nube no lee igual dos veces: en cuatro pasadas con las mismas fotos acertó entre 27 y 35 calibres y coló entre 0 y 2 falsos. El local fue estable: 36 de 37 y 11 de 11 en todas. En ninguna pasada un dato falso quedó como firme.
+- **Emparejar bien.** Cada lector agrupa los circuitos bajo los diferenciales a su manera, y al principio eso contaba como desacuerdo (25 dudas). Ahora dos diferenciales son el mismo solo si comparten circuitos, y un circuito que los dos ven bajo diferenciales distintos se casa una vez; si esos diferenciales tienen distinta sensibilidad, queda como duda.
+- **Pedir otra lectura a la nube cuando sale sin estructura.** El lector de la nube no lee igual dos veces: a veces escribe los diferenciales como si fueran circuitos. Sin tratarlo, una pasada dejó 31 dudas (ninguna falsa: la comparación lo paró). Ahora el código lo detecta (circuitos sin rótulo) y pide otra lectura, hasta tres.
+
+Variación entre pasadas con las mismas fotos: el local fue estable (36 de 37 y 11 de 11 en todas); la nube acertó entre 27 y 36 calibres. En ninguna pasada un dato falso quedó como firme.
 
 Por qué no fiarse solo del local, si solo acierta 36 de 37: con un lector no hay forma de saber cuál de sus datos es el malo, y otro modelo local probado antes (Qwen 3.8) colaba un calibre falso. La segunda lectura se queda para lo que más importa (30 frente a 300 mA).
 
 Otros modelos locales probados sobre las mismas fotos, leyendo texto suelto: gemma3:4b 13/37 calibres con 10 inventados; glm-ocr 3/37; qwen3-vl:8b lee los tres cuadros pequeños y entra en bucle con el grande.
 
-Esta parte está medida en otro ordenador (RTX 5070 Ti de 16 GB), porque el lector local no cabe en 6 GB. Tiempos: nube 1 a 6 s; local entre 20 s y 4 min y medio por foto, contando los cuatro giros.
+Esta parte está medida en otro ordenador (RTX 5070 Ti de 16 GB), porque el lector local no cabe en 6 GB. Tiempos: nube 1 a 6 s; local entre 17 s y 4 min y medio por foto, contando los cuatro giros.
 
 Límites de esta medición: son 4 bocetos de una sola obra y un solo técnico; los rótulos no se puntúan aquí (los corrige el paso de rótulos); el lector de la nube no da siempre la misma lectura entre pasadas; y la regla de «manda el local» está elegida mirando estos mismos 4 bocetos, así que su 0 de falsos hay que confirmarlo con bocetos nuevos.
 
