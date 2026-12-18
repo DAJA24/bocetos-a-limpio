@@ -10,11 +10,11 @@ Trabajo final de la 1.ª evaluación de **Modelos de IA** y **Sistemas de Aprend
 
 | Pilar | Qué hay | Con qué |
 |---|---|---|
+| **Lectura de la foto** | Un modelo lee la foto y otro, de decisión, revisa cada dato | Qwen 4 (LM Studio) + Gemini Decisions |
 | **RAG** | Tres colecciones: cuadros del archivo, sus rótulos y la normativa (REBT), troceada por apartados | Qdrant + bge-m3 en local |
 | **Prompting de control** | System prompt, salida estructurada (JSON Schema) y ejemplos; experimentos de temperatura y semilla | gemma3:4b en Ollama |
 | **ML clásico** | Clasificador del tipo de cuadro y regresión del interruptor general | scikit-learn, 532 planos reales de 207 obras |
 | **Agente** | Usa todo lo anterior como herramientas, pregunta lo que no está claro y da un veredicto | Python (el veredicto lo da el código, no el modelo) |
-| **Foto** (añadido) | Un modelo lee la foto y otro, de decisión, revisa cada dato | Qwen 4 (LM Studio) + Gemini Decisions |
 
 ## Resultados
 
@@ -50,7 +50,7 @@ flowchart LR
 
 | Paso | Qué hace | Quién |
 |---|---|---|
-| 0. Foto (opcional) | Lee la foto y revisa cada dato sobre ella. Lo que no se confirma queda como duda | Qwen 4 lee · Gemini Decisions revisa |
+| 0. Foto | Lee la foto y revisa cada dato sobre ella. Lo que no se confirma queda como duda | Qwen 4 lee · Gemini Decisions revisa |
 | 1. Leer | Pasa la lectura a datos | Expresiones regulares, o gemma3 si viene dictado |
 | 2. Tipo | Si el boceto no lo dice, lo deduce. Con menos del 80 % de confianza, pregunta | Clasificador |
 | 3. Obra | Si falta, la pregunta | Agente |
