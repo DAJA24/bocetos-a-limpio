@@ -1,12 +1,49 @@
+<div align="center">
+
 # Bocetos a limpio
+
+**Un agente que pasa a limpio los bocetos a mano de cuadros eléctricos:<br>de la foto del boceto al cuadro revisado, con su lista de material y su plano.**
+
+![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white) ![Qdrant](https://img.shields.io/badge/RAG-Qdrant%20%2B%20bge--m3-DC244C) ![scikit-learn](https://img.shields.io/badge/ML-scikit--learn-F7931E?logo=scikitlearn&logoColor=white) ![Qwen 4](https://img.shields.io/badge/LLM-Qwen%204%20en%20local-6E56CF) ![Pruebas](https://img.shields.io/badge/pruebas-44%20en%20verde-2EA44F)
 
 ![Del boceto a mano al plano: la foto, el agente que la revisa y el plano limpio](docs/portada.jpg)
 
-Un agente que pasa a limpio los bocetos a mano de cuadros eléctricos de una oficina técnica: de la foto del boceto al cuadro revisado, con su lista de material y su plano.
+[Informe (PDF)](docs/Alarcon_Daniel_FinEvalIA.pdf) · [Decisiones](docs/decisiones.md) · [Medición](docs/medicion.md) · [Resultados en bruto](evaluacion/resultados/)
 
-Trabajo final de la 1.ª evaluación de **Modelos de IA** y **Sistemas de Aprendizaje Automático**. Daniel Alarcón.
+</div>
 
-**Documentos:** [informe (PDF)](docs/Alarcon_Daniel_FinEvalIA.pdf) · [decisiones](docs/decisiones.md) · [medición](docs/medicion.md)
+Trabajo final de la 1.ª evaluación de **Modelos de IA** y **Sistemas de Aprendizaje Automático** (máster de IA). Daniel Alarcón, diciembre de 2026.
+
+## Índice
+
+1. [El problema](#el-problema)
+2. [Un ejemplo real](#un-ejemplo-real)
+3. [De un vistazo](#de-un-vistazo)
+4. [Resultados](#resultados)
+5. [Cómo funciona](#cómo-funciona)
+6. [Montarlo desde cero](#montarlo-desde-cero)
+7. [Probarlo](#probarlo)
+8. [Reproducir los resultados](#reproducir-los-resultados)
+9. [Los datos](#los-datos)
+10. [Estructura](#estructura)
+11. [Lo que no va bien](#lo-que-no-va-bien)
+
+## El problema
+
+En una oficina técnica de instalaciones, el técnico dibuja a mano en la obra el esquema de cada cuadro eléctrico y después alguien lo pasa a limpio. Al pasarlo hay que:
+
+- entender la letra y los números (un 25 y un 63 se confunden);
+- poner cada rótulo como se pone siempre en la oficina;
+- comprobar que el cuadro cumple el reglamento (REBT);
+- preguntar al técnico lo que no se entiende.
+
+Es trabajo repetitivo y es donde se cuelan los errores. El agente hace ese trabajo y **nunca da por bueno un cuadro con errores**: el veredicto lo dan reglas escritas en código, no un modelo.
+
+## Un ejemplo real
+
+Captura de la aplicación con un cuadro de garaje. El agente corrige dos rótulos, avisa de que el interruptor general no cuadra con lo que cuelga de él (lo dice la regresión) y de que un diferencial no es el habitual en el archivo, y dibuja el plano.
+
+![Ejemplo: la lectura del boceto, la revisión del agente y el plano](docs/capturas/ejemplo.png)
 
 ## De un vistazo
 
@@ -22,17 +59,26 @@ Trabajo final de la 1.ª evaluación de **Modelos de IA** y **Sistemas de Aprend
 
 | Qué se mide | Resultado |
 |---|---|
-| Normativa: respuesta correcta y con cita | 26 de 26 |
-| Normativa: preguntas trampa paradas | 6 de 6 |
-| Dictado a datos: dictados perfectos | 8 de 8, ningún dato inventado |
+| Foto: datos firmes y correctos (4 bocetos, 48 datos) | **44**, ninguno falso, 3 dudas |
+| Normativa: respuesta correcta y con cita | **26 de 26** |
+| Normativa: preguntas trampa paradas | **6 de 6** |
+| Dictado a datos: dictados perfectos | **8 de 8**, ningún dato inventado |
+| Enrutado de preguntas a su herramienta | **25 de 25** |
+| Escenarios completos del agente | **12 de 12** |
 | Rótulos corregidos (47) | 34 bien, 1 mal, 12 preguntados |
-| Enrutado de preguntas a su herramienta | 25 de 25 |
-| Escenarios completos del agente | 12 de 12 |
 | Clasificador del tipo de cuadro (test) | F1 macro 0,78 |
 | Regresión del interruptor general (test) | R² 0,63 · error medio 7 A |
-| Foto: datos firmes y correctos (4 bocetos, 48 datos) | 44, ninguno falso, 3 dudas |
 
-Medido con Qwen 4 como modelo de texto. Con gemma3:4b, el modelo ligero: 5 de 6 trampas, 4 de 8 dictados y 22 de 25 en el enrutado. El detalle, las variaciones probadas y lo que no va bien están en la [medición](docs/medicion.md).
+Medido con Qwen 4 como modelo de texto. Con gemma3:4b, el modelo ligero: 5 de 6 trampas, 4 de 8 dictados y 22 de 25 en el enrutado. El detalle, las variaciones probadas y lo que falla están en la [medición](docs/medicion.md).
+
+<details>
+<summary><b>Ver las gráficas del ML</b></summary>
+
+| Clasificador: matriz de confusión en test | Regresión: interruptor general real frente al estimado |
+|---|---|
+| ![Matriz de confusión del clasificador](ml/resultados/matriz_tipo.png) | ![Regresión del interruptor general en test](ml/resultados/iga_test.png) |
+
+</details>
 
 ## Cómo funciona
 
@@ -64,6 +110,8 @@ flowchart LR
 | 8. Guardar | Sin errores, el cuadro va al archivo | SQLite + Qdrant |
 | 9. Datos y plano | Lista de material (CSV), datos (JSON) y plano unifilar | Código + motor de planos |
 
+**La lectura de la foto, en corto:** Qwen 4 lee la foto y Gemini Decisions comprueba cada dato con una pregunta cerrada. Lo que confirma con un 90 % o más vale; lo que no, es una duda que el agente pregunta. Si quedan dudas, Qwen 4 vuelve a leer despacio una vez.
+
 ## Montarlo desde cero
 
 Hace falta **Python 3.12**, [LM Studio](https://lmstudio.ai) con **Qwen 4 de 35B** (el modelo de texto y el que lee la foto; gráfica de 16 GB) y [Ollama](https://ollama.com) para los embeddings. Todo corre en local.
@@ -88,11 +136,12 @@ python seed.py
 python app.py                    # http://localhost:8000
 ```
 
-### Lo opcional
+<details>
+<summary><b>Lo que no hace falta para arrancar</b> (revisor de la foto, plano, modelo ligero…)</summary>
 
 | Para | Hace falta | En `.env` |
 |---|---|---|
-| Leer la foto del boceto | LM Studio con un modelo de visión y una clave de Gemini | `VISION_LOCAL_MODEL`, `GEMINI_API_KEY` |
+| Que el revisor compruebe la foto | Una clave de Gemini | `GEMINI_API_KEY` |
 | Que la foto no salga del ordenador | Nada (lee solo el modelo local, sin revisor) | `VISION_NUBE=0` |
 | Una gráfica de 6 GB | El modelo ligero: `ollama pull gemma3:4b` | `LLM_MODEL=gemma3:4b` |
 | Dibujar el plano | El motor de planos de la oficina | `PLANOS_DIR` |
@@ -100,18 +149,24 @@ python app.py                    # http://localhost:8000
 
 Sin nada de esto el agente funciona igual con la lectura en texto.
 
+</details>
+
 ## Probarlo
 
 En el chat de la web:
 
-- **Pega un boceto**: el contenido de cualquier fichero de `bocetos/`.
-- **Díctalo**: «Cuadro de garaje, general de 4x40, un diferencial de 2x40 de 30 mA con alumbrado 2x10 y emergencias 2x10».
-- **Pregunta la normativa**: «¿con qué diferencial van los enchufes?».
-- **Sube una foto** de un boceto (si está montada la lectura de la foto).
+| Prueba | Qué escribir |
+|---|---|
+| **Pegar un boceto** | El contenido de cualquier fichero de [`bocetos/`](bocetos/) |
+| **Dictarlo** | «Cuadro de garaje, general de 4x40, un diferencial de 2x40 de 30 mA con alumbrado 2x10 y emergencias 2x10» |
+| **Preguntar la normativa** | «¿Con qué diferencial van los enchufes?» |
+| **Subir una foto** | La foto de un boceto a mano |
+
+![La aplicación web](docs/capturas/web_app.png)
 
 ## Reproducir los resultados
 
-Todo con temperatura 0 y semilla 42 (`config.py`). Mis resultados están en `ml/resultados/` y `evaluacion/resultados/`.
+Todo con temperatura 0 y semilla 42 (`config.py`). Mis resultados están en [`ml/resultados/`](ml/resultados/) y [`evaluacion/resultados/`](evaluacion/resultados/).
 
 | Qué | Comando | Tiempo |
 |---|---|---|
@@ -138,6 +193,9 @@ Los PDF de los planos y las fotos de los bocetos no están en el repositorio: so
 
 ## Estructura
 
+<details>
+<summary><b>Ver los ficheros</b></summary>
+
 ```text
 agente.py          el agente: flujo, prompts, enrutado y memoria
 herramientas.py    lo que usa el agente: los dos modelos de ML, la normativa y el archivo
@@ -159,6 +217,8 @@ bocetos/           lecturas de ejemplo
 templates/         páginas de la web
 ```
 
+</details>
+
 ## Lo que no va bien
 
 - La lectura de la foto está medida con solo 4 bocetos de una obra.
@@ -166,3 +226,13 @@ templates/         páginas de la web
 - Un rótulo se cambia mal sin avisar. Con el modelo ligero (gemma3:4b) además se cuela una pregunta trampa.
 - El clasificador confunde cuadros comunes y generales.
 - El plano siempre pinta el diferencial antes que sus circuitos.
+- Los experimentos de prompting están hechos con gemma3:4b y no repetidos con Qwen 4.
+
+---
+
+<div align="center">
+
+Daniel Alarcón · Máster de IA · 1.ª evaluación, diciembre de 2026<br>
+Proyecto de evaluación: los datos salen de planos reales anonimizados y no es un producto.
+
+</div>
