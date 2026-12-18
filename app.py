@@ -39,6 +39,9 @@ logging.basicConfig(level=logging.INFO, format="[%(name)s] %(message)s")
 logging.getLogger("httpx").setLevel(logging.WARNING)   # sin una línea por cada llamada a Ollama
 log = logging.getLogger("app")
 app = Flask(__name__)
+# detrás de un proxy https (Tailscale serve) los enlaces tienen que salir con https, no http
+from werkzeug.middleware.proxy_fix import ProxyFix
+app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)
 MAX_FOTO = 12 * 1024 * 1024
 app.config["MAX_CONTENT_LENGTH"] = MAX_FOTO + 1024 * 1024
 
