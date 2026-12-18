@@ -215,7 +215,10 @@ Se apaga con `VISION_JUEZ=0`; si no contesta, el sistema sigue igual, con las du
 
 ### El modelo de texto: el de clase por defecto, Qwen 4 si hay gráfica
 
+Probé también quitar el segundo lector y que el modelo de decisión validara cada dato de Qwen 4 con sí o no: quedan 8 dudas de 44 en vez de 0, y cuando rechaza un dato no sabe el valor bueno. El segundo lector se queda porque es quien da las opciones entre las que el juez elige.
+
 El texto (dictado a JSON, nota, normativa, enrutado) lo hace por defecto gemma3:4b en Ollama: es el de clase y cabe en 6 GB. Medí también el Qwen 4 de 35B que ya uso para la foto: 8 de 8 dictados perfectos frente a 4 de 8, enrutado 100 % frente a 88 %, 6 de 6 trampas frente a 5, y la batería en 138 s frente a 661 (medición, apartado 10). No lo pongo por defecto porque necesita una gráfica de 16 GB y LM Studio, y quien corrija tiene que poder arrancarlo; se activa con `LLM_MODEL` en `.env`. Que el veredicto lo dé el código hace que el cambio de modelo no toque las reglas: los 12 escenarios pasan con los dos.
+
 
 ## 11. Límites que conozco
 

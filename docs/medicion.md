@@ -337,6 +337,8 @@ Variación entre pasadas con las mismas fotos: el local fue estable (36 de 37 y 
 
 Por qué no fiarse solo del local, si solo acierta 36 de 37: con un lector no hay forma de saber cuál de sus datos es el malo, y otro modelo local probado antes (Qwen 3.8) colaba un calibre falso. La segunda lectura se queda para lo que más importa (30 frente a 300 mA).
 
+**Variación probada: quitar el lector de la nube.** Qwen 4 lee y Gemini Decisions valida cada dato con una pregunta de sí o no (44 preguntas en 3 bocetos; en el más pequeño no se pudo preguntar porque el lector local no leyó el rótulo). Confirma 35, rechaza bien 1 (el interruptor general 4x25, que es 4x32) y duda de 8 datos, de los que al menos 1 estaba bien leído (el interruptor general 4x25 del segundo boceto, 0,71). Sale peor que con dos lectores (0 dudas): el modelo de decisión elige bien entre opciones, pero cuando dice que no, no sabe cuál es el valor bueno. Por eso se queda el segundo lector, que es quien le da la otra opción.
+
 Otros modelos locales probados sobre las mismas fotos, leyendo texto suelto: gemma3:4b 13/37 calibres con 10 inventados; glm-ocr 3/37; qwen3-vl:8b lee los tres cuadros pequeños y entra en bucle con el grande.
 
 Esta parte está medida en otro ordenador (RTX 5070 Ti de 16 GB), porque el lector local no cabe en 6 GB. Tiempos: nube 1 a 6 s; local entre 17 s y 4 min y medio por foto, contando los cuatro giros.
