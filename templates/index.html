@@ -63,6 +63,10 @@
     <label class="foto">o sube la foto del boceto
       <input type="file" id="foto" accept="image/*" onchange="enviarFoto()"></label>
     <p class="traza" id="memoria"></p>
+    <div id="plano" style="display:none;margin-top:10px">
+      <h3>El plano que sale de estos datos <a id="plano-abrir" target="_blank" style="font-weight:normal;font-size:.8em">abrir en grande</a></h3>
+      <iframe id="plano-marco" title="Plano del cuadro revisado" style="width:100%;height:520px;border:1px solid #ccc;background:#fff"></iframe>
+    </div>
   </div>
 </div>
 
@@ -108,6 +112,7 @@ function nuevoBoceto() {
   conversacionId = crypto.randomUUID();
   document.getElementById("chat").innerHTML = "";
   document.getElementById("memoria").textContent = "";
+  document.getElementById("plano").style.display = "none";
 }
 
 function añadirAlChat(clase, texto) {
@@ -132,6 +137,15 @@ function pintarMemoria(m) {
   partes.push(m.estado);
   if (m.herramientas && m.herramientas.length) partes.push("herramientas: " + [...new Set(m.herramientas)].join(", "));
   document.getElementById("memoria").textContent = "Lo que recuerda el agente: " + partes.join(" · ");
+  // en cuanto el cuadro está revisado se enseña su plano (el motor de planos, sin modelo), sin esperar a guardar
+  const revisado = ["listo para guardar", "con errores", "guardado en el archivo"].includes(m.estado);
+  const caja = document.getElementById("plano");
+  caja.style.display = revisado ? "block" : "none";
+  if (revisado) {
+    const url = "/api/agente/plano.pdf?cid=" + encodeURIComponent(conversacionId) + "&t=" + Date.now();
+    document.getElementById("plano-marco").src = url;
+    document.getElementById("plano-abrir").href = url;
+  }
 }
 
 // La foto la leen dos modelos por separado y el servidor compara las lecturas.

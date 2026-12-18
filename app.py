@@ -73,6 +73,26 @@ def datos_cuadro(cuadro_id):
     return jsonify({"cuadro": cuadro, "material": herramientas.lista_material(cuadro)})
 
 
+@app.get("/api/agente/plano.pdf")
+def plano_conversacion():
+    # El plano del cuadro que se está revisando, antes de guardarlo: lo que el agente tiene en memoria
+    memoria = agente.obtener_memoria(str(request.args.get("cid", ""))[:64])
+    cuadro = memoria["cuadro"]
+    if cuadro is None or memoria["revision"] is None:
+        return "Todavía no hay ningún cuadro revisado", 404
+    datos = {"obra": memoria["perfil"]["obra"], "tipo": memoria["perfil"]["tipo"], "iga": cuadro["iga"],
+             "sin_diferencial": [], "diferenciales": [
+                 {"calibre": d["calibre"], "ma": d["ma"],
+                  "circuitos": [{"calibre": c["calibre"], "rotulo": c.get("rotulo") or c.get("leido", "")} for c in d["circuitos"]]}
+                 for d in cuadro["diferenciales"]]}
+    try:
+        pdf = plano.generar_pdf(datos)
+    except RuntimeError as error:
+        log.warning("plano de la conversación: %s", error)
+        return str(error), 503
+    return Response(pdf, mimetype="application/pdf", headers={"Content-Disposition": "inline; filename=plano.pdf"})
+
+
 @app.get("/cuadro/<int:cuadro_id>/plano.pdf")
 def plano_cuadro(cuadro_id):
     # El plano de verdad: los datos revisados van al motor de planos de la oficina (sin modelo)
