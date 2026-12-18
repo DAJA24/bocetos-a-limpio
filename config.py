@@ -43,7 +43,9 @@ EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "bge-m3")
 # LLM: gemma3:4b, el de clase. No admite "tools" en Ollama (lo comprobé: da
 # "does not support tools"), así que el enrutado a herramientas se hace con
 # salida estructurada (un JSON Schema con la lista cerrada de herramientas).
-LLM_MODEL = os.getenv("LLM_MODEL", "gemma3:4b")
+# El modelo de texto del proyecto es Qwen 4 de 35B en LM Studio (gráfica de 16 GB). Con una gráfica de 6 GB:
+# LLM_MODEL=gemma3:4b (Ollama), que es con el que están hechos los experimentos de prompting.
+LLM_MODEL = os.getenv("LLM_MODEL", "lmstudio:huihui-qwen4-35b-a3b-abliterated")
 # Pensar antes de contestar: "" = no se le dice nada (gemma3 no sabe), 0 = apagado, 1 = encendido
 LLM_PENSAR = {"": None, "0": False, "1": True}[os.getenv("LLM_PENSAR", "")]
 # Enrutado a herramientas: "esquema" (salida estructurada con enum) o "tools" (tool calling)

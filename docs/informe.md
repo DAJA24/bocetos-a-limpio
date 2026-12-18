@@ -30,13 +30,13 @@ Me planteé otras dos maneras de atacarlo: un chat solo de normativa (pero ahí 
 
 ![Arquitectura del sistema](capturas/arquitectura.png)
 
-Todo corre en local: Ollama con gemma3:4b (el LLM) y bge-m3 (los embeddings), Qdrant en modo local, SQLite y una web en Flask.
+Todo corre en local: LM Studio con Qwen 4 de 35B (el LLM), Ollama con bge-m3 (los embeddings), Qdrant en modo local, SQLite y una web en Flask.
 
 | Pieza | Para qué |
 |---|---|
 | SQLite | La verdad: 438 cuadros, 2.823 circuitos, 1.139 rótulos distintos y 47 fragmentos de normativa |
 | Qdrant | Un índice para buscar por significado, con el mismo ID que SQLite; se rehace con `seed.py` |
-| gemma3:4b | Pasar un dictado a JSON, redactar la nota, contestar la normativa con los fragmentos y elegir herramienta |
+| Qwen 4 (35B) | Pasar un dictado a JSON, redactar la nota, contestar la normativa con los fragmentos y elegir herramienta |
 | Clasificador (logística balanceada) | Deducir el tipo de cuadro por sus circuitos |
 | Regresión lineal | Estimar el interruptor general que le corresponde al cuadro |
 | Código (reglas) | Las comprobaciones del REBT y el veredicto |
@@ -48,12 +48,12 @@ Todo corre en local: Ollama con gemma3:4b (el LLM) y bge-m3 (los embeddings), Qd
 | Paso | Qué hace | Con qué |
 |---|---|---|
 | 0. Foto | La foto del boceto la lee un modelo y otro revisa cada dato sobre la foto; lo que no confirma queda como duda | Qwen 4 en local (lee) y Gemini Decisions, un modelo de decisión (revisa) |
-| 1. Leer | Lectura en líneas o cuadro dictado en texto libre | Expresiones regulares, o gemma3 con JSON Schema y dos ejemplos |
+| 1. Leer | Lectura en líneas o cuadro dictado en texto libre | Expresiones regulares, o Qwen 4 con JSON Schema y dos ejemplos |
 | 2. Tipo | Si no se dice de qué es el cuadro, lo deduce; si no llega al 80 % de confianza, pregunta entre los dos más probables | Clasificador |
 | 3. Rótulos | Busca cada rótulo entre los del archivo de ese tipo; si se parece lo bastante (0,70) lo cambia, si no pregunta | Qdrant, colección `rotulos` |
 | 4. Dudas | Pregunta los valores marcados con «?», con la pista de lo habitual | SQL sobre el archivo y regresión |
 | 5. Revisión | Errores (con el apartado de la norma), avisos, interruptor general leído contra el estimado y cuadros parecidos | Reglas, Qdrant `normativa` y `cuadros`, regresión |
-| 6. Preguntas | Cada pregunta del técnico va a una de 7 herramientas y se contesta con su fuente | gemma3 con un `enum` en el esquema |
+| 6. Preguntas | Cada pregunta del técnico va a una de 7 herramientas y se contesta con su fuente | Qwen 4 con un `enum` en el esquema |
 | 7. Guardar | Solo si no hay errores | SQLite y Qdrant |
 | 8. Datos | De cada cuadro guardado sale su lista de material (aparatos agrupados y contados) y sus datos en JSON, para llevarlos al presupuesto, al pedido o al programa de planos | Código, sin modelo |
 
@@ -104,13 +104,13 @@ Las 7 herramientas: `tipo_de_cuadro`, `estimar_iga`, `normalizar_rotulos`, `cons
 
 ## 8. Qué haría después
 
-- Pasar el texto a un modelo mayor donde haya gráfica: Qwen 4 ya está medido (8 de 8 dictados frente a 4 de 8, enrutado 100 %) y se activa con una línea; por defecto sigue gemma3:4b, el de clase.
+- El modelo de texto es Qwen 4 de 35B y pide una gráfica de 16 GB. Con 6 GB hay que usar gemma3:4b (una línea en `.env`), que acierta menos: 4 de 8 dictados frente a 8 de 8 y 88 % de enrutado frente a 100 %. Los experimentos de prompting del apartado de medición están hechos con gemma3:4b en Ollama.
 - Medir la lectura de la foto con muchos más bocetos y releer solo el trozo dudoso ampliado, en vez de la hoja entera.
 - Añadir sinónimos del oficio al archivo («Detector de CO» = «Central Monóxido»), que es donde más pregunta sin hacer falta.
 - Guardar la conversación en la base de datos y no en memoria.
 
 ## 9. Cómo se monta y se repite
 
-Con Python 3.12 y Ollama: `ollama pull gemma3:4b`, `ollama pull bge-m3`, `pip install -r requirements.txt`, `python seed.py` (unos 6 minutos) y `python app.py`. La batería completa es `python -m evaluacion.lanzar_bateria`. El paso a paso está en el README del repositorio.
+Con Python 3.12, LM Studio con Qwen 4 de 35B y Ollama: `ollama pull bge-m3`, `pip install -r requirements.txt`, `python seed.py` (unos 6 minutos) y `python app.py`. La batería completa es `python -m evaluacion.lanzar_bateria`. El paso a paso está en el README del repositorio.
 
 Repositorio: https://github.com/DAJA24/bocetos-a-limpio
