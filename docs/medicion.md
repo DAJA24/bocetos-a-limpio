@@ -161,7 +161,7 @@ Es decir, no caza los errores pequeños, pero sí los gordos, que son los peligr
 
 ## 4. Batería del RAG de normativa
 
-32 preguntas (`evaluacion/preguntas_rag.json`): 26 con respuesta en la base de conocimiento (N01 a N26) y 6 trampa que no están (T01 a T06). Cada pregunta lleva la respuesta esperada (palabras que tienen que salir) y la sección donde está la evidencia. Resultado en `evaluacion/resultados/bateria.md`.
+32 preguntas (`evaluacion/preguntas_rag.json`): 26 con respuesta en la base de conocimiento (N01 a N26) y 6 trampa que no están (T01 a T06). Cada pregunta lleva la respuesta esperada (palabras que tienen que salir) y la sección donde está la evidencia. Resultado con Qwen 4, el modelo del proyecto, en `evaluacion/resultados/bateria.md`; con gemma3:4b, el modelo con el que empecé, en `bateria_gemma3.md`.
 
 | Qué mido | Resultado |
 |---|---|
@@ -170,11 +170,11 @@ Es decir, no caza los errores pequeños, pero sí los gordos, que son los peligr
 | MRR | 0,897 |
 | Respuesta correcta (lleva lo esperado) | 26/26 = 100 % |
 | Respuesta con cita del fragmento | 26/26 = 100 % |
-| Trampas contestadas con «no lo tengo» | 5/6 = 83 % |
+| Trampas contestadas con «no lo tengo» | 6/6 con Qwen 4 · 5/6 con gemma3:4b |
 
 **Las 5 que no salen las primeras** (N02, N16, N21 y N25 en segundo lugar; N05 en tercero). La causa es la misma en todas: la pregunta comparte palabras con otra sección del mismo tema. Por ejemplo N05 («tensión de contacto en locales húmedos») saca primero la sección de sensibilidades de los diferenciales, que también habla de locales húmedos. Como al modelo le paso 3 fragmentos, la respuesta sale bien igual. Por eso k = 3 y no k = 1.
 
-**El fallo: T04** «¿Qué marca de magnetotérmicos usamos en la oficina?». La base no habla de marcas. El buscador devuelve la sección «Sección según el magnetotérmico» con score por encima de 0,50 (comparte «magnetotérmico» y «oficina») y el modelo, en vez de decir que no lo tiene, contesta con los calibres habituales. Causa: el umbral de score solo frena preguntas de otro tema; cuando la pregunta es del tema pero pide un dato que no está, todo depende de la regla del prompt, y gemma3:4b no siempre la cumple. No se arregla subiendo el umbral: T04 saca 0,548 y hay preguntas buenas desde 0,526, así que los scores se solapan (`evaluacion/resultados/troceo.txt`, apartado 2).
+**El fallo con gemma3:4b: T04** «¿Qué marca de magnetotérmicos usamos en la oficina?». La base no habla de marcas. El buscador devuelve la sección «Sección según el magnetotérmico» con score por encima de 0,50 (comparte «magnetotérmico» y «oficina») y el modelo, en vez de decir que no lo tiene, contesta con los calibres habituales. Causa: el umbral de score solo frena preguntas de otro tema; cuando la pregunta es del tema pero pide un dato que no está, todo depende de la regla del prompt, y gemma3:4b no siempre la cumple (Qwen 4 sí la cumplió: paró las 6). No se arregla subiendo el umbral: T04 saca 0,548 y hay preguntas buenas desde 0,526, así que los scores se solapan (`evaluacion/resultados/troceo.txt`, apartado 2).
 
 Las otras cinco trampas (precio, placas solares, inspección periódica, derivación de un local y el mundial de fútbol) las contesta con «no lo tengo en la documentación».
 
@@ -200,7 +200,7 @@ Los 7 que no están en el archivo los pregunta todos: no se inventa ninguno.
 
 25 preguntas sueltas, cada una con la herramienta que tendría que elegir (`evaluacion/casos_agente.json`, bloque `router`). El modelo elige con salida estructurada (un `enum` con las 7 herramientas), así que no puede contestar una que no exista.
 
-**Acierto: 22/25 = 88 %.** Los tres fallos:
+**Acierto con Qwen 4: 25/25. Con gemma3:4b: 22/25 = 88 %.** Los tres fallos de gemma3:4b:
 
 | Pregunta | Esperada | Eligió | Causa |
 |---|---|---|---|
@@ -212,7 +212,7 @@ No he tocado el prompt del enrutador después de ver estos fallos: si lo ajusto 
 
 ## 7. Escenarios del agente
 
-12 conversaciones completas (`evaluacion/casos_agente.json`, bloque `escenarios`), cada una con comprobaciones automáticas: qué tipo decide, qué herramientas usa y qué frases tienen que salir (o no salir). **12/12 escenarios y 45/45 comprobaciones.**
+12 conversaciones completas (`evaluacion/casos_agente.json`, bloque `escenarios`), cada una con comprobaciones automáticas: qué tipo decide, qué herramientas usa y qué frases tienen que salir (o no salir). **12/12 escenarios y 45/45 comprobaciones**, con Qwen 4 y con gemma3:4b.
 
 | Id | Tipo | Qué pasa | Herramientas que usa | Resultado |
 |---|---|---|---|---|
@@ -235,7 +235,7 @@ Están los cuatro tipos que pide el enunciado: típicos (E01, E04, E09, E10, E12
 
 ## 8. Experimentos de prompting en Ollama
 
-`evaluacion/experimentos_prompting.py` → `evaluacion/resultados/prompting.md` y `prompting.json` (con todas las salidas). Modelo gemma3:4b.
+`evaluacion/experimentos_prompting.py` → `evaluacion/resultados/prompting.md` y `prompting.json` (con todas las salidas). Estos tres experimentos están hechos con gemma3:4b en Ollama, el modelo con el que empecé, y no los he repetido con Qwen 4. Lo que da Qwen 4 con el prompt completo (8 de 8 dictados, ninguno inventado) está en el apartado 10.
 
 ### 8.1 Exp. 1: qué aporta cada pieza del prompt
 
@@ -335,7 +335,24 @@ Tres cosas que salieron al medirlo:
 - **Una corrección del revisor fue falsa** con 0,96 de seguridad: cambió a 2x10 el circuito «Alumbrado fijo», que es de 2x16. En ese cuadro hay cinco rótulos que empiezan por «Alumbrado» y la pregunta, que identifica el circuito por su rótulo, no distingue cuál. Por eso una contradicción entre lector y revisor ya no corrige: es duda. Esta regla está puesta después de ver el fallo en estos mismos bocetos.
 - **Sin segundo lector no había con qué elegir el giro de la hoja.** Ahora Qwen 4 hace el pase rápido de los cuatro giros y el revisor dice cuál se lee mejor. Y si un aparato sale sin rótulo, Qwen 4 mira otra vez solo ese rótulo (así salió «Puerta Garaje»).
 
-Las filas de arriba (dos lectores) se quedan como comparación: el código sigue ahí y se activa con `VISION_SEGUNDO_LECTOR=1`. Lo que sigue describe ese montaje anterior.
+Por boceto (`evaluacion/resultados/foto_revisor.md`):
+
+| Boceto | Calibres bien | mA bien | Falsos | Dudas | Giro elegido | Segundos |
+|---|---|---|---|---|---|---|
+| 1 | 2/2 | 1/1 | 0 | 0 | 180° | 26,6 |
+| 2 | 4/4 | 1/1 | 0 | 0 | 0° | 11,9 |
+| 3 | 3/3 | 1/1 | 0 | 0 | 0° | 9,3 |
+| 4 (el de 28 interruptores) | 24/28 | 8/8 | 0 | 3 | 270° | 100,4 |
+
+Otros modelos locales probados sobre las mismas fotos, leyendo texto suelto: gemma3:4b 13/37 calibres con 10 inventados; glm-ocr 3/37; qwen3-vl:8b lee los tres cuadros pequeños y entra en bucle con el grande.
+
+Esta parte está medida en un ordenador con una RTX 5070 Ti de 16 GB, porque Qwen 4 no cabe en 6 GB.
+
+**Límites de esta medición**: son 4 bocetos de una sola obra y un solo técnico; los rótulos no se puntúan aquí (los corrige el paso de rótulos); la regla de que una contradicción es duda está puesta mirando estos mismos 4 bocetos, así que su 0 de falsos hay que confirmarlo con bocetos nuevos; y después de la medición una revisión del código encontró tres fallos en la relectura (podía cambiar una lectura mejor por una peor), que arreglé con su prueba pero sin volver a medir en vivo.
+
+### 9.1 El montaje anterior: dos lectores y un juez
+
+Las cuatro primeras filas de la tabla y la quinta son de este montaje. Se queda como comparación: el código sigue ahí y se activa con `VISION_SEGUNDO_LECTOR=1`. Qwen 4 y Gemini Flash Lite leían la foto por separado, el código comparaba las dos lecturas y Gemini Decisions hacía de juez solo en las dudas.
 
 Cómo leerlo: comparados quedan 35 de 37 calibres y las 11 sensibilidades como firmes, **ningún dato falso como firme** y 2 dudas de 48 datos, que resuelve el agente con el archivo, la regresión o preguntando. El lector de la nube, solo, cuela un calibre falso. La regla: lo que coincide es firme; en el calibre de algo que ven los dos, si no coinciden vale el del local cuando lo ve claro; la sensibilidad de un diferencial y el interruptor general necesitan a los dos; y lo que solo ve un lector es siempre duda.
 
@@ -350,15 +367,11 @@ Variación entre pasadas con las mismas fotos: el local fue estable (36 de 37 y 
 
 Por qué no fiarse solo del local, si solo acierta 36 de 37: con un lector no hay forma de saber cuál de sus datos es el malo, y otro modelo local probado antes (Qwen 3.8) colaba un calibre falso. La segunda lectura se queda para lo que más importa (30 frente a 300 mA).
 
-Otros modelos locales probados sobre las mismas fotos, leyendo texto suelto: gemma3:4b 13/37 calibres con 10 inventados; glm-ocr 3/37; qwen3-vl:8b lee los tres cuadros pequeños y entra en bucle con el grande.
-
-Esta parte está medida en otro ordenador (RTX 5070 Ti de 16 GB), porque el lector local no cabe en 6 GB. Tiempos: nube 1 a 6 s; local entre 17 s y 4 min y medio por foto, contando los cuatro giros.
-
-Límites de esta medición: son 4 bocetos de una sola obra y un solo técnico; los rótulos no se puntúan aquí (los corrige el paso de rótulos); el lector de la nube no da siempre la misma lectura entre pasadas; y la regla de «manda el local» está elegida mirando estos mismos 4 bocetos, así que su 0 de falsos hay que confirmarlo con bocetos nuevos.
+Tiempos de este montaje: nube 1 a 6 s; local entre 17 s y 4 min y medio por foto, contando los cuatro giros. La regla de «manda el local» también está elegida mirando estos 4 bocetos.
 
 ## 10. El modelo de texto: gemma3:4b frente a Qwen 4
 
-El modelo de texto del proyecto es **Qwen 4 de 35B en LM Studio**. Los apartados 4 a 8 están medidos con gemma3:4b en Ollama, el modelo de clase con el que empecé y con el que hice los experimentos de prompting. Después medí Qwen 4 con las mismas pruebas, temperatura 0 y semilla 42, y me quedé con él:
+El modelo de texto del proyecto es **Qwen 4 de 35B en LM Studio**. Empecé con gemma3:4b en Ollama, el modelo de clase, y con él hice los experimentos de prompting (apartado 8). Después medí Qwen 4 con las mismas pruebas, temperatura 0 y semilla 42, y me quedé con él:
 
 | Prueba | gemma3:4b | Qwen 4 35B |
 |---|---|---|
@@ -377,7 +390,7 @@ Detalle: `evaluacion/resultados/llm.md` (11 modelos) y `bateria_qwen4.md`.
 
 ## 11. Cómo repetirlo
 
-Con el entorno montado como dice el README (Ollama con gemma3:4b y bge-m3, `pip install -r requirements.txt`, `python seed.py`):
+Con el entorno montado como dice el README (LM Studio con Qwen 4, Ollama con bge-m3, `pip install -r requirements.txt`, `python seed.py`):
 
 | Qué | Comando | Sale en | Tiempo en mi portátil |
 |---|---|---|---|
@@ -386,9 +399,11 @@ Con el entorno montado como dice el README (Ollama con gemma3:4b y bge-m3, `pip 
 | Embeddings y umbral de rótulos | `python -m evaluacion.comparar_rotulos` | `evaluacion/resultados/rotulos.txt` | 2 min |
 | Troceo | `python -m evaluacion.comparar_troceo` | `evaluacion/resultados/troceo.txt` | 10 min |
 | **Batería completa** | `python -m evaluacion.lanzar_bateria` | `evaluacion/resultados/bateria.md` y `.json` | 10 min |
-| Lectura de la foto (necesita LM Studio, la clave de Gemini y `FOTOS_PRUEBA`) | `python -m evaluacion.medir_foto` | `evaluacion/resultados/foto.md` | 13 min |
-| Pruebas de la comparación | `python -m unittest tests.test_vision` | pantalla | 1 s |
-| Experimentos de prompting | `python -m evaluacion.experimentos_prompting` | `evaluacion/resultados/prompting.md` y `.json`, `docs/capturas/` | 27 min |
+| Lectura de la foto, un lector y un revisor (necesita LM Studio, la clave de Gemini y `FOTOS_PRUEBA`) | `python -m evaluacion.medir_revisor` | `evaluacion/resultados/foto_revisor.md` | 3 min |
+| Lectura de la foto, montaje anterior de dos lectores | `python -m evaluacion.medir_foto` | `evaluacion/resultados/foto.md` | 13 min |
+| Pruebas de la lectura de la foto | `python -m unittest tests.test_vision` | pantalla | 1 s |
+| Comparación de modelos de texto | `python -m evaluacion.comparar_llm` | `evaluacion/resultados/llm.md` | según los modelos |
+| Experimentos de prompting (con `LLM_MODEL=gemma3:4b`, como los hice) | `python -m evaluacion.experimentos_prompting` | `evaluacion/resultados/prompting.md` y `.json`, `docs/capturas/` | 27 min |
 
 Los cuatro primeros escriben por pantalla: se guardan con `> fichero.txt`. Todo usa temperatura 0 y semilla 42 (`config.py`); los modelos de scikit-learn llevan `random_state=42`. Hay que lanzarlos de uno en uno y con la web parada, porque Qdrant en modo local solo deja un proceso.
 
@@ -399,3 +414,4 @@ Los cuatro primeros escriben por pantalla: se guardan con `> fichero.txt`. Todo 
 - **«Respuesta correcta» en normativa quiere decir que lleva el dato esperado** (una lista de palabras clave por pregunta). Algunas claves son cortas, así que leí las 26 respuestas a mano: las 26 llevan el dato bueno. Cuatro (N07, N08, N12 y N23) añaden después una frase de otro fragmento que no hacía falta; N08 incluso termina con «no lo tengo» después de haber contestado bien.
 - **Corregí etiquetas de la batería de rótulos después de la primera pasada**, y lo digo porque cambia el resultado: había dado por malos cambios que eran buenos. Añadí como válidos «Trastero», «Alumb. Temporizado», «Portero Autom.», «Extractores» y «Luces Piscina» (existen en el archivo con ese nombre) y quité dos casos («Alumbr. Sótano» y «Calderas») que estaban mal planteados. No toqué el umbral después de eso.
 - **Arreglos de código después de medir**: los dos fallos contados en los apartados 7 y 8.4, y cuatro más que salieron en una revisión del código al final (el más serio: «Portero Automático» daba un error falso de enchufes porque la regla buscaba «toma» dentro de «automático»). Después de arreglarlos volví a cargar el archivo y a pasar la batería completa; las cifras de los apartados 4 a 7 son de esa última pasada.
+- **Dos modelos de texto**: empecé con gemma3:4b y terminé con Qwen 4 de 35B. Las baterías (apartados 4, 6 y 7) están pasadas con los dos; los experimentos de prompting (apartado 8) y la comparación de troceo, solo con gemma3:4b.

@@ -40,13 +40,13 @@ OLLAMA_HOST = os.getenv("OLLAMA_HOST", "http://localhost:11434")
 # mejor las preguntas sin respuesta. Si se cambia, hay que volver a lanzar seed.py.
 EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "bge-m3")
 
-# LLM: gemma3:4b, el de clase. No admite "tools" en Ollama (lo comprobé: da
-# "does not support tools"), así que el enrutado a herramientas se hace con
-# salida estructurada (un JSON Schema con la lista cerrada de herramientas).
+# LLM: Qwen 4 de 35B en LM Studio. El enrutado a herramientas se hace con salida
+# estructurada (un JSON Schema con la lista cerrada de herramientas): medido, acierta
+# el 100 % frente al 68 % con "tools". gemma3:4b, el modelo ligero, ni admite "tools".
 # El modelo de texto del proyecto es Qwen 4 de 35B en LM Studio (gráfica de 16 GB). Con una gráfica de 6 GB:
 # LLM_MODEL=gemma3:4b (Ollama), que es con el que están hechos los experimentos de prompting.
 LLM_MODEL = os.getenv("LLM_MODEL", "lmstudio:huihui-qwen4-35b-a3b-abliterated")
-# Pensar antes de contestar: "" = no se le dice nada (gemma3 no sabe), 0 = apagado, 1 = encendido
+# Pensar antes de contestar: "" = no se le dice nada (gemma3:4b no sabe), 0 = apagado, 1 = encendido
 LLM_PENSAR = {"": None, "0": False, "1": True}[os.getenv("LLM_PENSAR", "")]
 # Enrutado a herramientas: "esquema" (salida estructurada con enum) o "tools" (tool calling)
 ENRUTADO = os.getenv("ENRUTADO", "esquema")
@@ -69,7 +69,7 @@ FRAGMENTOS_NORMATIVA = 3
 # Troceo de la base de conocimiento: "secciones" (elegido), "fijo" o "documento".
 TROCEO = os.getenv("TROCEO", "secciones")
 
-# Lectura de la foto del boceto (vision.py): dos lectores que se comparan
+# Lectura de la foto del boceto (vision.py): un lector local y un revisor (Gemini Decisions)
 VISION_LOCAL = os.getenv("VISION_LOCAL", "1") == "1"            # modelo con visión en LM Studio
 VISION_LOCAL_URL = os.getenv("VISION_LOCAL_URL", "http://localhost:1234/v1")
 VISION_LOCAL_MODEL = os.getenv("VISION_LOCAL_MODEL", "huihui-qwen4-35b-a3b-abliterated")
@@ -95,8 +95,9 @@ PLANO_MARCA_PIE = os.getenv("PLANO_MARCA_PIE", "del boceto al plano")
 PLANO_AUTOR = os.getenv("PLANO_AUTOR", "DANIEL ALARCÓN")
 PLANO_AUTOR_PIE = os.getenv("PLANO_AUTOR_PIE", "MÁSTER DE IA · 2026")
 
-# El juez de las dudas: Gemini Decisions, un modelo de decisión (no genera texto: elige entre opciones
-# y da una probabilidad calibrada). Mira la foto y resuelve una duda solo si está muy seguro.
+# El revisor: Gemini Decisions, un modelo de decisión (no genera texto: elige entre opciones
+# y da una probabilidad calibrada). Mira la foto y confirma un dato solo si está muy seguro.
+# (En el montaje anterior hacía de juez de las dudas: de ahí el nombre de las variables.)
 # con 0 (por defecto) lee solo el modelo local y el modelo de decisión revisa cada dato; con 1, dos lectores y juez
 VISION_SEGUNDO_LECTOR = os.getenv("VISION_SEGUNDO_LECTOR", "0") == "1"
 VISION_JUEZ = os.getenv("VISION_JUEZ", "1") == "1"

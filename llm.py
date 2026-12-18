@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Llamadas al LLM (gemma3:4b en Ollama) en un solo sitio.
+Llamadas al LLM (Qwen 4 en LM Studio, o un modelo de Ollama) en un solo sitio.
 
 Todo lo que controla la salida del modelo está aquí y se pasa siempre:
   - system prompt (en los mensajes)

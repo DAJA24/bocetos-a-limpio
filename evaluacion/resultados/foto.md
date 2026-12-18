@@ -1,4 +1,4 @@
-# Lectura de la foto: dos lectores y comparación
+# Lectura de la foto: dos lectores y comparación (montaje anterior)
 
 Local: `huihui-qwen4-35b-a3b-abliterated` · Nube: `gemini-flash-lite-latest` · 4 bocetos reales
 

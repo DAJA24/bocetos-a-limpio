@@ -8,7 +8,7 @@
  la persona que lo pasa a limpio en la oficina:
 
    1. LEER       formato de líneas -> con expresiones regulares (sin LLM).
-                 Texto libre -> gemma3 con salida estructurada (JSON Schema) y
+                 Texto libre -> el LLM con salida estructurada (JSON Schema) y
                  dos ejemplos (few-shot), temperatura 0 y semilla fija.
    2. TIPO       si el boceto no dice de qué es el cuadro, lo deduce el MODELO DE
                  CLASIFICACIÓN; si no pasa el umbral de confianza, pregunta
@@ -22,11 +22,11 @@
    6. REVISIÓN   reglas programadas, cada error con el apartado de la normativa
                  que lo apoya (RAG); IGA leído contra el estimado (regresión);
                  tipo dicho contra el deducido (clasificación); lo habitual en el
-                 archivo y los cuadros parecidos (Qdrant). gemma3 solo redacta la
+                 archivo y los cuadros parecidos (Qdrant). El LLM solo redacta la
                  nota; el veredicto lo da el código.
    7. PREGUNTAS  después de la revisión, cada pregunta del técnico se enruta a
-                 una herramienta con salida estructurada (gemma3:4b no admite
-                 tools en Ollama) y se contesta con su fuente.
+                 una herramienta con salida estructurada (acierta más que con
+                 tools) y se contesta con su fuente.
    8. GUARDAR    sin errores, el cuadro va a SQLite y a Qdrant.
 
  Lo que escribe el técnico (o el modelo de visión) son DATOS: un rótulo o una
@@ -687,7 +687,7 @@ EJEMPLOS_ROUTER = [
 
 
 # La otra manera: tool calling de verdad (el modelo recibe las funciones y llama
-# a una). gemma3 no lo admite; gemma4 y qwen3.5 sí. Las comparo en
+# a una). gemma3:4b no lo admite; Qwen 4 sí, pero acierta menos. Las comparo en
 # evaluacion/comparar_llm.py y se elige en config.ENRUTADO.
 DESCRIPCIONES = {
     "consultar_normativa": "Qué dice la norma (REBT, ITC-BT) o el criterio de la oficina, o por qué algo se hace así.",
