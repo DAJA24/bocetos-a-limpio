@@ -143,7 +143,7 @@ function pintarMemoria(m) {
   caja.style.display = revisado ? "block" : "none";
   if (revisado) {
     const url = "/api/agente/plano.pdf?cid=" + encodeURIComponent(conversacionId) + "&t=" + Date.now();
-    document.getElementById("plano-marco").src = url;
+    document.getElementById("plano-marco").src = url + "#toolbar=0&navpanes=0&view=FitH";
     document.getElementById("plano-abrir").href = url;
   }
 }
