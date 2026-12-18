@@ -88,6 +88,10 @@ PLANOS_DIR = os.path.expanduser(os.getenv("PLANOS_DIR", "~/proyectos/planos"))
 # El cajetín del motor lleva la empresa, el logotipo y la firma de la oficina: por defecto salen en blanco
 PLANO_CAJETIN_ORIGINAL = os.getenv("PLANO_CAJETIN_ORIGINAL", "0") == "1"
 PLANO_EMPRESA = os.getenv("PLANO_EMPRESA", "OFICINA TÉCNICA (DEMO)")
+PLANO_MARCA = os.getenv("PLANO_MARCA", "BOCETOS A LIMPIO")
+PLANO_MARCA_PIE = os.getenv("PLANO_MARCA_PIE", "del boceto al plano")
+PLANO_AUTOR = os.getenv("PLANO_AUTOR", "DANIEL ALARCÓN")
+PLANO_AUTOR_PIE = os.getenv("PLANO_AUTOR_PIE", "MÁSTER DE IA · 2026")
 
 # El juez de las dudas: Gemini Decisions, un modelo de decisión (no genera texto: elige entre opciones
 # y da una probabilidad calibrada). Mira la foto y resuelve una duda solo si está muy seguro.

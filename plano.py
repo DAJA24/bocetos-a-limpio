@@ -93,18 +93,20 @@ def cajetin_neutro(pdf: bytes) -> bytes:
             return next((p for p in palabras if p[4].upper().startswith(texto)), None)
 
         empresa, emplazamiento, tecnico = etiqueta("EMPRESA"), etiqueta("EMPLAZAMIENTO"), etiqueta("INGENIERO")
-        fuera, valor = [], []
+        fuera, valor, celda, logos = [], [], [], []
         if empresa and emplazamiento:      # el valor de la empresa: lo que hay entre las dos etiquetas
             valor = [p for p in palabras if empresa[1] + 1 < p[1] < emplazamiento[1] - 1 and p is not empresa]
             fuera += valor + [empresa]     # la etiqueta se pisa con el nombre: se quita y se vuelve a escribir
         if tecnico:                        # el rótulo, el nombre y el número de colegiado: esa celda entera
-            fuera += [p for p in palabras if p[1] >= tecnico[1] - 1 and p[0] >= tecnico[0] - 12]
+            celda = [p for p in palabras if p[1] >= tecnico[1] - 1 and p[0] >= tecnico[0] - 12]
+            fuera += celda
         for p in fuera:
             pagina.add_redact_annot(fitz.Rect(p[:4]), fill=False)      # sin pintar encima: solo se quita el texto
         for imagen in pagina.get_images(full=True):          # logotipo y firma
             for rect in pagina.get_image_rects(imagen[0]):
                 if rect.y0 > alto * 0.75:
                     pagina.add_redact_annot(rect, fill=False)
+                    logos.append(fitz.Rect(rect))
         pagina.apply_redactions(images=fitz.PDF_REDACT_IMAGE_REMOVE, graphics=fitz.PDF_REDACT_LINE_ART_NONE)
         if empresa and emplazamiento:
             pagina.insert_text((empresa[0], empresa[3] - (empresa[3] - empresa[1]) * 0.22), "EMPRESA:",
@@ -112,4 +114,36 @@ def cajetin_neutro(pdf: bytes) -> bytes:
         if valor:                          # el texto neutro, donde estaba el nombre
             x, y0, y1 = min(p[0] for p in valor), min(p[1] for p in valor), max(p[3] for p in valor)
             pagina.insert_text((x, y1 - (y1 - y0) * 0.22), config.PLANO_EMPRESA, fontsize=(y1 - y0) * 0.86, fontname="helv")
+        # y para que el cajetín no quede a medias: una marca propia donde iba el logotipo y el autor donde iba la firma
+        if logos:
+            hueco = max(logos, key=lambda r: r.width)
+            cx, cy, u = hueco.x0 + hueco.height * 0.55, (hueco.y0 + hueco.y1) / 2, hueco.height * 0.26
+            forma = pagina.new_shape()                 # un interruptor dibujado: línea, contacto abierto y borne
+            forma.draw_line((cx, cy - u * 1.5), (cx, cy - u * 0.5))
+            forma.draw_line((cx, cy + u * 0.5), (cx + u * 0.7, cy - u * 0.55))
+            forma.draw_line((cx, cy + u * 0.5), (cx, cy + u * 1.5))
+            forma.draw_circle((cx, cy + u * 0.5), u * 0.13)
+            forma.finish(color=(0.12, 0.16, 0.2), width=1.1)
+            forma.commit()
+            x, sitio = cx + u * 1.3, hueco.x1 - (cx + u * 1.3) - 2
+            cuerpo = min(hueco.height * 0.3, hueco.height * 0.3 * sitio
+                         / fitz.get_text_length(config.PLANO_MARCA, fontname="hebo", fontsize=hueco.height * 0.3))
+            pagina.insert_text((x, cy + cuerpo * 0.1), config.PLANO_MARCA, fontsize=cuerpo, fontname="hebo")
+            pagina.insert_text((x, cy + cuerpo * 1.0), config.PLANO_MARCA_PIE, fontsize=cuerpo * 0.62, fontname="helv",
+                               color=(0.35, 0.4, 0.45))
+        if celda:
+            x0, x1 = min(p[0] for p in celda), max(p[2] for p in celda)
+            alto_rotulo = tecnico[3] - tecnico[1]
+            lineas = sorted({round(p[3], 0) for p in celda if p[1] > tecnico[3]})        # nombre y, debajo, colegiado
+            textos = [(tecnico[3], "AUTOR", alto_rotulo, "helv")]
+            if lineas:
+                textos.append((lineas[0], config.PLANO_AUTOR, alto_rotulo * 1.25, "hebo"))
+            if len(lineas) > 1:
+                textos.append((lineas[-1], config.PLANO_AUTOR_PIE, alto_rotulo, "helv"))
+            for y, texto, cuerpo, fuente in textos:
+                cuerpo *= 0.86
+                ancho = fitz.get_text_length(texto, fontname=fuente, fontsize=cuerpo)
+                if ancho > x1 - x0:                    # que no se salga de la celda
+                    cuerpo, ancho = cuerpo * (x1 - x0) / ancho, x1 - x0
+                pagina.insert_text(((x0 + x1 - ancho) / 2, y - cuerpo * 0.25), texto, fontsize=cuerpo, fontname=fuente)
     return doc.tobytes(garbage=3, deflate=True)
