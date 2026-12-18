@@ -272,6 +272,27 @@ class Abrir(unittest.TestCase):
         self.assertIn("mirado otra vez", notas[0])
 
 
+    def test_la_relectura_lenta_no_sustituye_a_una_lectura_con_mas_datos_confirmados(self):
+        rapida, lenta = "DIF 2x40 A 30 mA\n- 2x16 A Reloj\n- 2x10 A Timbre", "DIF 2x40 A 30 mA\n- 2x16 A Reloj"
+        seguro = lambda c: {"choice": c, "confidence": 0.99}
+
+        def post(url, cuerpo, *a, **k):      # la rápida deja 1 duda; la lenta, ninguna pero con un circuito menos
+            n = len(cuerpo["questions"])
+            r = {"q0": seguro("2x40"), "q1": seguro("30"), "q2": seguro("2x16")}
+            if n == 4:
+                r["q3"] = {"choice": "2x10", "confidence": 0.5}
+            return {"answers": r}
+        viejos = (vision._post, vision.leer_local_rapido, vision.leer_local, vision.config.GEMINI_API_KEY, vision.a_base64)
+        vision._post, vision.config.GEMINI_API_KEY, vision.a_base64 = post, "x", lambda *a: ""
+        vision.leer_local_rapido, vision.leer_local = (lambda f: rapida), (lambda f: lenta)
+        try:
+            r = vision._leer_con_revisor(None, 0)
+        finally:
+            vision._post, vision.leer_local_rapido, vision.leer_local, vision.config.GEMINI_API_KEY, vision.a_base64 = viejos
+        self.assertIn("Timbre", r["texto"])
+        self.assertEqual((r["iguales"], r["datos"]), (3, 4))
+
+
 class Material(unittest.TestCase):
     def test_lista_material_agrupa_y_cuenta(self):
         import herramientas

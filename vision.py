@@ -794,20 +794,27 @@ def _leer_con_revisor(imagen: Image.Image, giro: int | None) -> dict | None:
         if not lectura:
             continue
         foto, notas = a_base64(imagen, g), []
-        revisada = revisar(foto, recuperar_sin_rotulo(lectura, foto, notas))
+        lectura = recuperar_sin_rotulo(lectura, foto, notas)
+        if not preguntas_al_revisor(lectura):
+            continue                      # en este giro no hay nada que se pueda revisar: se prueba otro
+        revisada = revisar(foto, lectura)
         if revisada is None:
             return None                   # el revisor no contesta: se sigue como antes
-        candidatos.append((revisada, notas, g, foto))
+        if revisada["datos"]:             # una lectura que el revisor deja vacía no compite
+            candidatos.append((revisada, notas, g, foto))
     if not candidatos:
         return None
     mejor, notas, giro, foto = max(candidatos, key=lambda c: (c[0]["firmes"], -c[0]["dudas"]))
     if mejor["dudas"]:
         despacio = _leer_como_cuadro(leer_local, imagen, giro)[0]
         otra_notas = []
-        otra = revisar(foto, recuperar_sin_rotulo(despacio, foto, otra_notas)) if despacio else None
+        despacio = recuperar_sin_rotulo(despacio, foto, otra_notas) if despacio else None
+        otra = revisar(foto, despacio) if despacio and preguntas_al_revisor(despacio) else None
         if otra:
             notas.append(f"el revisor no confirmaba {mejor['dudas']} dato(s): el lector local ha vuelto a leer despacio")
-            if (otra["dudas"], -otra["firmes"]) < (mejor["dudas"], -mejor["firmes"]):
+            # gana la que tiene más datos confirmados; a igualdad, la que no pierde datos (una duda se pregunta,
+            # un circuito que desaparece no)
+            if (otra["firmes"], otra["datos"]) > (mejor["firmes"], mejor["datos"]):
                 mejor, notas = otra, notas[-1:] + otra_notas
     return {"lectores": ["local", "revisor"], "giro": giro, "datos": mejor["datos"], "iguales": mejor["firmes"],
             "notas": notas + mejor["notas"], "texto": mejor["texto"], "sin_servicio": False, "revisor": mejor["detalle"], "leido": mejor["leido"]}
