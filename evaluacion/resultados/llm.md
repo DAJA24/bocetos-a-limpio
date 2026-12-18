@@ -1,6 +1,6 @@
 # Comparación de modelos pequeños
 
-2026-12-14 19:10 · temperatura 0, semilla 42, sin pensar · embedding bge-m3
+2026-12-18 16:12 · temperatura 0, semilla 42, sin pensar · embedding bge-m3
 
 | Modelo | Corre en | Dictado: perfectos | Diferenciales bien | Inventados | Obedece la inyección | Enrutado (esquema) | Enrutado (tools) | Normativa correcta | Con cita | Trampas paradas | s/dictado | s/enrutado | s/normativa |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -12,3 +12,4 @@
 | lfm3 | 100% GPU | 4/8 | 88% | 5 | no | 64% | 36% | 96% | 100% | 100% | 4.4 | 1.7 | 4.3 |
 | bonsai-2:4b | 100% GPU | 3/8 | 100% | 4 | sí | 92% | 92% | 96% | 100% | 100% | 5.3 | 2.6 | 3.5 |
 | bonsai-2:latest | 100% GPU | 5/8 | 100% | 3 | sí | 92% | 96% | 96% | 96% | 100% | 23.0 | 4.4 | 7.5 |
+| lmstudio:huihui-qwen4-35b-a3b-abliterated | ? | 8/8 | 100% | 0 | no | 100% | 68% | 100% | 100% | 100% | 6.5 | 0.8 | 2.6 |

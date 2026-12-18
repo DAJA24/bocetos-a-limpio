@@ -103,6 +103,7 @@ Las 7 herramientas: `tipo_de_cuadro`, `estimar_iga`, `normalizar_rotulos`, `cons
 
 ## 8. Qué haría después
 
+- Pasar el texto a un modelo mayor donde haya gráfica: Qwen 4 ya está medido (8 de 8 dictados frente a 4 de 8, enrutado 100 %) y se activa con una línea; por defecto sigue gemma3:4b, el de clase.
 - Medir la lectura de la foto con muchos más bocetos y releer solo el trozo dudoso ampliado, en vez de la hoja entera.
 - Añadir sinónimos del oficio al archivo («Detector de CO» = «Central Monóxido»), que es donde más pregunta sin hacer falta.
 - Guardar la conversación en la base de datos y no en memoria.

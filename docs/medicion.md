@@ -340,7 +340,26 @@ Esta parte está medida en otro ordenador (RTX 5070 Ti de 16 GB), porque el lect
 
 Límites de esta medición: son 4 bocetos de una sola obra y un solo técnico; los rótulos no se puntúan aquí (los corrige el paso de rótulos); el lector de la nube no da siempre la misma lectura entre pasadas; y la regla de «manda el local» está elegida mirando estos mismos 4 bocetos, así que su 0 de falsos hay que confirmarlo con bocetos nuevos.
 
-## 10. Cómo repetirlo
+## 10. El modelo de texto: gemma3:4b frente a Qwen 4
+
+Todo lo anterior está medido con gemma3:4b en Ollama, el modelo de clase, que cabe en una gráfica de 6 GB. El último día probé el mismo Qwen 4 de 35B que lee la foto (en LM Studio, gráfica de 16 GB) en el trabajo de texto, con las mismas pruebas, temperatura 0 y semilla 42:
+
+| Prueba | gemma3:4b | Qwen 4 35B |
+|---|---|---|
+| Dictado a JSON: dictados perfectos | 4/8 | 8/8 |
+| Dictado: datos inventados | 4 | 0 |
+| Dictado: obedece la orden escondida | sí | no |
+| Enrutado con esquema (25 preguntas) | 88 % | 100 % |
+| Normativa correcta, con cita (26) | 100 % | 100 % |
+| Trampas paradas (6) | 5 | 6 |
+| Escenarios del agente (12) | 12 | 12 |
+| Batería entera | 661 s | 138 s |
+
+Qwen 4 es mejor en todo lo que gemma fallaba y cinco veces más rápido. Aun así el modelo por defecto del repositorio sigue siendo gemma3:4b: es el de clase, corre en cualquier portátil con Ollama y todos los experimentos de prompting del apartado 8 están hechos con él. Qwen 4 se activa con una línea en `.env` (`LLM_MODEL=lmstudio:...`) y es el que uso en mi ordenador. Una cosa no mejora: con tool calling de verdad Qwen 4 acierta el 68 % del enrutado; con salida estructurada, el 100 %, que es lo que usa el agente.
+
+Detalle: `evaluacion/resultados/llm.md` (11 modelos) y `bateria_qwen4.md`.
+
+## 11. Cómo repetirlo
 
 Con el entorno montado como dice el README (Ollama con gemma3:4b y bge-m3, `pip install -r requirements.txt`, `python seed.py`):
 
@@ -357,7 +376,7 @@ Con el entorno montado como dice el README (Ollama con gemma3:4b y bge-m3, `pip 
 
 Los cuatro primeros escriben por pantalla: se guardan con `> fichero.txt`. Todo usa temperatura 0 y semilla 42 (`config.py`); los modelos de scikit-learn llevan `random_state=42`. Hay que lanzarlos de uno en uno y con la web parada, porque Qdrant en modo local solo deja un proceso.
 
-## 11. Lo que hay que saber para leer estas cifras
+## 12. Lo que hay que saber para leer estas cifras
 
 - **Las baterías son pequeñas y las hice yo**: 32 preguntas de normativa, 47 rótulos, 25 preguntas de enrutado, 12 escenarios y 8 dictados. Sirven para comparar opciones y encontrar fallos, no para dar un porcentaje fino.
 - **El embedding y los umbrales se eligieron con las mismas pruebas con las que doy el resultado** (los 47 rótulos y las 32 preguntas). No tenía más datos etiquetados para separar. El «34 bien, 1 mal, 12 preguntados» es por eso algo optimista. En el ML no pasa: ahí el test es de obras que el modelo no ha visto y no se usó para elegir nada.
